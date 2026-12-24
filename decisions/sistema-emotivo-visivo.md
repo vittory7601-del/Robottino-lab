@@ -154,3 +154,32 @@ ciambella come Orbit; il naso va più piccolo e triangolare.
   piccolo ancora, sempre dentro la maschera. Semplice senza naso.
 Bocca A+B dentro la maschera, catalogo 31 emozioni, intensità, effetti
 manga e UI invariati.
+
+
+## Semplice occhi stile RoboEyes (Betty, 24 dicembre 2026)
+
+Betty: «Nella maschera semplice prendi più spunto a FluxGarage per gli
+occhi». Riferimento FluxGarage RoboEyes, licenza GPL-3.0: solo concetto,
+nessuna copia di codice o asset, geometria e mappatura proprie. In
+Semplice gli occhi diventano forme luminose morbide a rettangolo
+arrotondato/ovale verticale, piccole e ravvicinate, con palpebre come
+tagli angolati sulla forma dell'occhio (canale `simpleEyeL/R` in
+`FacePose`: tagli sopra/sotto, inclinazioni per lato, curvatura del
+taglio basso, raggio angoli, con clamp; `simpleEyeRenderParams()`
+combina canale esplicito e mappatura dalle pose esistenti). Felice/Gioia
+mezzaluna dal taglio basso curvo, Rabbia diagonale con interno basso,
+Triste diagonale opposta, Sonnolenza/Stanchezza tagli orizzontali,
+Sorpresa più grandi e rotondi, Curiosità asimmetria leggera, Calmo
+morbidi, blink chiude a linea e wink un occhio solo. Semplice resta
+senza sopracciglia, bocca, naso e ciglia; Con viso non cambia.
+
+Nello stesso passo, su aggiunta di Betty («per le palpebre dolce prendi
+spunto di Adafruit Monster» dopo il NO alla variante B), le palpebre
+Dolce prendono spunto concettuale da Adafruit Monster Eyes (MIT:
+fattori di copertura palpebra 0-1 smorzati, nessuna copia di asset):
+fattori sopra/sotto smorzati nel renderer (`dampFactor()`) che tagliano
+l'occhio in modo fluido. Visivamente solo sopra delicata: superficie
+palpebra blu maschera, così legge come taglio e non calotta rosa, con
+piega anime sottile rosa chiarissimo e linea ciglia a chiusura; niente
+calotta sotto, il fattore sotto è solo interno come schiacciamento
+leggero del basso occhio chiudendosi.
