@@ -352,19 +352,30 @@ export function donutEyeRenderParams(eye = {}, closure = 0, ring = {}) {
 }
 
 /**
- * Dolce eyelid rendering parameters (Betty, 24 Dec 2026): upper and
- * lower lids animate with blink, wink, heaviness and how closed the
- * emotion itself is. Coverage 0 = lids parked at the eye rim,
- * 1 = eye fully covered by the two lids meeting at the centre line.
+ * Dolce eyelid rendering parameters (Betty, 24 Dec 2026, variant B
+ * "piega anime sottile"): upper lid only, a thin very-pale-pink anime
+ * fold with a light double crease; no lower lid and no big pink caps.
+ * Open, the fold is a delicate crescent at the top of the eye; blink,
+ * wink, heaviness and sleepiness lower it with a curved lash line.
+ * As it closes, the lower part of the eye squashes slightly upward to
+ * meet it (lowerSquash, clamped light), leaving a small lower crescent
+ * instead of a full pink oval.
  */
 export function dolceLidRenderParams(closure = 0, heaviness = 0) {
   const closed = clamp(Math.max(Number(closure) || 0,
     (Number(heaviness) || 0) * 0.72), 0, 1);
   return {
     closure: closed,
-    upperCoverage: clamp(closed * 0.98, 0, 1),
-    lowerCoverage: clamp(closed * 0.62, 0, 0.72),
-    // Iris/highlights dim under the lids instead of shining through.
+    // Fraction of eye height covered from the top: delicate fold when
+    // open, clean closure when shut, never the whole eye.
+    upperCoverage: clamp(0.12 + closed * 0.62, 0.10, 0.78),
+    // No lower lid in Dolce (Betty: "palpebre solo sopra").
+    lowerCoverage: 0,
+    // Light squash of the lower eye toward the upper lid, 0..0.16.
+    lowerSquash: clamp(closed * 0.16, 0, 0.16),
+    // Double anime crease: clearest open, softer as the lid lowers.
+    foldOpacity: clamp(0.55 - closed * 0.20, 0.25, 0.6),
+    // Iris/highlights dim under the lid instead of shining through.
     irisDim: clamp(1 - closed * 0.85, 0.12, 1)
   };
 }

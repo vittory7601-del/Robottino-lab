@@ -476,33 +476,39 @@ function addSparkle(parent, x, y, z, size) {
   addSparkle(eye, -0.055, -0.060, 0.146, 0.055);
   dolceFace.add(eye);
   dolceEyes.push(eye);
-  // Animated Dolce eyelids (Betty, 24 Dec 2026): soft pink upper and
-  // lower lids with a brown edge line; they descend/rise with blink,
-  // wink, heaviness and emotion instead of squashing the whole eye.
+  // Dolce upper eyelid only (Betty, 24 Dec 2026, variant B "piega
+  // anime sottile"): thin very-pale-pink fold with a light double
+  // crease and a curved lash line; no lower lid, no big pink caps.
+  // Open it is a delicate crescent; closing, it lowers while the
+  // lower eye squashes slightly up to meet it.
   const lidGroup = new THREE.Group();
-  lidGroup.name = side < 0 ? 'DolceLeftLids' : 'DolceRightLids';
+  lidGroup.name = side < 0 ? 'DolceLeftLid' : 'DolceRightLid';
   lidGroup.position.set(side * 0.30, -0.26, 0.165);
   const lidMat = new THREE.MeshStandardMaterial({
-    color: srgb('#efa8c4'), roughness: 0.65, side: THREE.DoubleSide });
-  // Flat half-disc segments matching the eye outline: parked at the rim
-  // when open, meeting at the centre line when closed.
+    color: srgb('#e79fbe'), roughness: 0.65, side: THREE.DoubleSide });
+  const lidShape = new THREE.Shape();
+  lidShape.moveTo(-0.176, 0);
+  lidShape.absellipse(0, 0, 0.176, 0.185, Math.PI, 0, true);
+  lidShape.quadraticCurveTo(0, -0.085, -0.176, 0);
   const upperLid = mesh(lidGroup,
-    new THREE.CircleGeometry(0.174, 36, 0, Math.PI),
-    lidMat, 'DolceUpperLid', [0, 0.170, 0], [1, 1.06, 1]);
+    new THREE.ShapeGeometry(lidShape, 24),
+    lidMat, 'DolceUpperLid', [0, 0.166, 0], [0.94, 0.35, 1]);
   upperLid.castShadow = false;
   const upperEdge = mesh(lidGroup,
-    taperedTube(arcPoints(0.170, Math.PI * 1.04, Math.PI * 1.96, 24), 0.006),
-    outlineMat, 'DolceUpperLidEdge', [0, 0.170, 0.006], [1, 0.42, 1]);
+    taperedTube(arcPoints(0.172, Math.PI * 1.04, Math.PI * 1.96, 24), 0.0055),
+    outlineMat, 'DolceUpperLidEdge', [0, 0.166, 0.006], [0.94, 0.08, 1]);
   upperEdge.castShadow = false;
-  const lowerLid = mesh(lidGroup,
-    new THREE.CircleGeometry(0.166, 36, Math.PI, Math.PI),
-    lidMat, 'DolceLowerLid', [0, -0.175, 0], [1, 1.06, 1]);
-  lowerLid.castShadow = false;
-  const lowerEdge = mesh(lidGroup,
-    taperedTube(arcPoints(0.162, Math.PI * 0.06, Math.PI * 0.94, 24), 0.005),
-    outlineMat, 'DolceLowerLidEdge', [0, -0.175, 0.006], [1, 0.38, 1]);
-  lowerEdge.castShadow = false;
-  lidGroup.userData = { upperLid, upperEdge, lowerLid, lowerEdge };
+  const foldMat = new THREE.MeshStandardMaterial({
+    color: srgb('#c96f98'), transparent: true, opacity: 0.5, roughness: 0.7 });
+  const fold1 = mesh(lidGroup,
+    taperedTube(arcPoints(0.155, Math.PI * 1.08, Math.PI * 1.92, 24), 0.0032),
+    foldMat, 'DolceLidFold', [0, 0.185, 0.007], [0.96, 0.10, 1]);
+  fold1.castShadow = false;
+  const fold2 = mesh(lidGroup,
+    taperedTube(arcPoints(0.145, Math.PI * 1.10, Math.PI * 1.90, 24), 0.0026),
+    foldMat, 'DolceLidFold2', [0, 0.200, 0.007], [0.88, 0.10, 1]);
+  fold2.castShadow = false;
+  lidGroup.userData = { upperLid, upperEdge, fold1, fold2, foldMat };
   dolceFace.add(lidGroup);
   dolceLids.push(lidGroup);
 });
@@ -917,30 +923,35 @@ function applyPose(pose, time) {
     dolceEyes.forEach((eyeGroup, index) => {
       const ep = eyePoses[index];
       const openness = clamp(ep.open * (1 - Math.min(lidClosure[index], 0.78) * 0.9), 0.16, 1.45);
-      eyeGroup.position.set((index === 0 ? -1 : 1) * 0.30 + ep.x * 0.04,
-        -0.26 + ep.y * 0.04, 0);
-      // The lids do the closing now; the eye itself only squashes a
-      // little so iris/pupil keep their shape under the lids.
-      eyeGroup.scale.set(clamp(ep.width, 0.6, 1.35),
-        clamp(ep.height * (0.55 + openness * 0.45), 0.30, 1.45), 1);
       const lidParams = dolceLidRenderParams(
         Math.max(lidClosure[index], (1 - openness / 1.15) * 0.55),
         pose.eyelid.heaviness);
+      // Upper lid only: as it lowers, the lower eye squashes slightly
+      // upward to meet it (bottom rises, top stays), no lower lid.
+      const squash = lidParams.lowerSquash;
+      eyeGroup.position.set((index === 0 ? -1 : 1) * 0.30 + ep.x * 0.04,
+        -0.26 + ep.y * 0.04 + squash * 0.11
+          + Math.max(0, 1 - openness) * 0.012, 0);
+      eyeGroup.scale.set(clamp(ep.width, 0.6, 1.35),
+        clamp(ep.height * (1 - squash * 0.55
+          - Math.max(0, 1 - openness) * 0.10), 0.30, 1.45), 1);
       const lidGroup = dolceLids[index];
-      lidGroup.position.set(eyeGroup.position.x, eyeGroup.position.y, 0.165);
-      lidGroup.rotation.z = eyeGroup.rotation.z;
+      lidGroup.position.set((index === 0 ? -1 : 1) * 0.30 + ep.x * 0.04,
+        -0.26 + ep.y * 0.04, 0.165);
+      lidGroup.rotation.z = ep.tilt * (index === 0 ? -1 : 1);
       lidGroup.scale.set(clamp(ep.width, 0.6, 1.35), clamp(ep.height, 0.5, 1.4), 1);
       const lu = lidGroup.userData;
-      const upperY = 0.170 - lidParams.upperCoverage * 0.190;
+      const lidScaleY = 0.12 + lidParams.upperCoverage * 0.95;
+      const upperY = 0.226 - lidParams.upperCoverage * 0.372;
       lu.upperLid.position.y = upperY;
+      lu.upperLid.scale.y = lidScaleY;
       lu.upperEdge.position.y = upperY;
-      lu.upperLid.visible = lidParams.upperCoverage > 0.04;
-      lu.upperEdge.visible = lu.upperLid.visible;
-      const lowerY = -0.175 + lidParams.lowerCoverage * 0.265;
-      lu.lowerLid.position.y = lowerY;
-      lu.lowerEdge.position.y = lowerY;
-      lu.lowerLid.visible = lidParams.lowerCoverage > 0.04;
-      lu.lowerEdge.visible = lu.lowerLid.visible;
+      lu.upperEdge.scale.y = 0.24 * lidScaleY;
+      lu.fold1.position.y = upperY + 0.040 * lidScaleY + 0.008;
+      lu.fold1.scale.y = 0.30 * lidScaleY;
+      lu.fold2.position.y = upperY + 0.070 * lidScaleY + 0.014;
+      lu.fold2.scale.y = 0.30 * lidScaleY;
+      lu.foldMat.opacity = lidParams.foldOpacity;
       eyeGroup.rotation.z = ep.tilt * (index === 0 ? -1 : 1);
       const side = index === 0 ? -1 : 1;
       const lashClosure = clamp(Math.max(lidClosure[index],
