@@ -2,59 +2,59 @@
 
 ## Obiettivo
 
-Riprodurre in Robottino Lab la maschera riconoscibile di Robottino Adult e rendere le espressioni facciali controllabili in modo indipendente. Il prototipo deve essere isolato: nessuna modifica al repository Robottino Adult.
+Riprodurre in Robottino Lab la maschera riconoscibile di Robottino Adult e rendere le espressioni facciali controllabili in modo indipendente. Il prototipo è isolato: nessuna modifica al repository Robottino Adult.
 
-## Fonte analizzata
+## Fonte originale
 
 Repository sorgente: `vittory7601-del/robottino-adult`
 
-- `app/src/avatar/AvatarFrame.tsx`: bridge React verso le schede avatar; espone già `sendExpression()` con i valori `felice`, `calmo`, `sorpreso`, `triste`, `ascolta`, `parla`.
-- `app/src/avatar/scheda-personalizzazione-v23.html`: contiene la geometria Three.js e la logica della maschera.
-- La maschera “Con viso” comprende occhi, sopracciglia, nasino e bocca luminosa.
-- La scheda include anche la variante “Dolce”, con occhi grandi, iride, capelli, guance e bocca personalizzabile.
-- Il volto usa transizioni morbide verso i parametri dell'espressione, non cambi istantanei.
+File consultato: `app/src/avatar/scheda-personalizzazione-v23.html` (branch predefinito del repository sorgente).
 
-Questa analisi è statica: non è stata eseguita una build né una prova visiva su dispositivo.
+Sono state recuperate le misure e le geometrie della variante **“Con viso”**:
+- testa/cornice arrotondata con apertura frontale;
+- piastra blu incassata;
+- bordo peluche indipendente;
+- occhi ad arco o a punto;
+- sopracciglia, nasino, sorriso, bocca aperta e bocca a O;
+- sei preset originali con interpolazione morbida.
 
-## Espressioni già definite nella sorgente
+La ricostruzione mantiene le coordinate e le dimensioni principali lette dalla sorgente. Il prototipo riproduce per ora la testa e la maschera, non il corpo completo né la variante “Dolce”.
 
-| Stato | Occhi | Sopracciglia | Bocca |
-|---|---|---|---|
-| `felice` | arco sorridente | leggermente sollevate | sorriso |
-| `calmo` | più bassi e tondi | rilassate | sorriso piccolo |
-| `sorpreso` | molto aperti | sollevate | forma “O” |
-| `triste` | inclinati verso il basso | inclinate | sorriso rovesciato |
-| `ascolta` | aperti e attenti | leggermente sollevate | sorriso piccolo |
-| `parla` | aperti | neutre | bocca aperta |
+## Avvio
 
-I sei stati sono il punto di partenza, non il limite finale.
+Richiede Node.js e npm.
 
-## Struttura prevista del prototipo
+```bash
+cd prototypes/maschera-espressioni
+npm install
+npm run dev
+```
 
-1. **Identità della maschera** — mantenere proporzioni, distanze, materiali luminosi e silhouette del volto originale.
-2. **Canali indipendenti** — occhi, pupille/direzione dello sguardo, sopracciglia, bocca e palpebre devono poter essere animati separatamente.
-3. **Composizione** — un'espressione è una combinazione di parametri; deve essere possibile comporre uno sguardo laterale con un sorriso, oppure occhi curiosi con bocca neutra.
-4. **Transizioni** — interpolazione morbida con durata configurabile, evitando scatti e sovrapposizioni incoerenti.
-5. **Animazioni automatiche** — battito delle palpebre indipendente dall'espressione; durante “parla” la bocca deve poter variare senza cambiare l'emozione degli occhi.
-6. **Accessibilità ai comandi** — API del prototipo con comandi nominati e valori convalidati; nessuna dipendenza dal bridge o dallo stack di Robottino Adult.
+Per creare la build:
 
-## Prima sequenza di lavoro
+```bash
+npm run build
+npm run preview
+```
 
-- [ ] Ricostruire la maschera “Con viso” come scena autonoma e verificare la somiglianza con la sorgente.
-- [ ] Aggiungere controlli manuali per le sei espressioni già esistenti.
-- [ ] Separare i parametri di occhi, sopracciglia e bocca.
-- [ ] Aggiungere occhiolino, ammiccamento, curiosità, dubbio e sonno come combinazioni nuove.
-- [ ] Verificare che ogni espressione torni correttamente allo stato neutro e che le transizioni siano interrompibili.
-- [ ] Provare il prototipo su desktop e telefono; registrare esito e limiti.
+Three.js è una dipendenza locale del progetto (versione 0.147.0); non viene caricato da CDN. Anche i font usano la dotazione di sistema: il prototipo non richiede chiamate a servizi esterni.
 
-## Criteri di accettazione
+## Controlli
 
-- La maschera conserva l'identità visiva di Robottino Adult.
-- Le sei espressioni originali sono riconoscibili e non alterano la geometria del volto.
-- Gli occhi possono muoversi senza forzare la bocca e viceversa.
-- Il battito delle palpebre non interrompe né resetta l'espressione.
-- Nessun codice viene trasferito o modificato nel repository Robottino Adult senza autorizzazione esplicita.
+- Seleziona una delle sei espressioni originali.
+- Trascina sulla maschera per ruotarla.
+- Usa rotellina o gesto di pinch per avvicinare/allontanare.
 
-## Stato
+## Espressioni
 
-Ricognizione della sorgente completata a livello statico. In questo commit viene registrata la specifica del prototipo; la scena Three.js autonoma e i controlli interattivi non sono ancora implementati.
+`felice`, `calmo`, `sorpreso`, `triste`, `ascolta`, `parla`.
+
+I parametri derivano da `expressionPresets` e `updateFace(dt, time)` nella sorgente originale. La bocca “Parla” conserva l'animazione di apertura/chiusura.
+
+## Limiti e verifiche
+
+- Ricostruzione iniziale della sola maschera “Con viso”; non include ancora il corpo, la variante “Dolce”, effetti Kaia/Pinu-bot o tracking Orbit.
+- La fedeltà è stata ricavata da geometrie e coordinate della sorgente; serve ancora confronto visivo diretto con l'avatar completo.
+- Il codice è stato aggiunto al branch `feature/maschera-espressioni`.
+- **Non è stata eseguita una build né una prova su desktop o telefono in questa sessione.** Non dichiarare il prototipo verificato finché tali prove non vengono fatte.
+- Nessun file è stato modificato nel repository Robottino Adult.
