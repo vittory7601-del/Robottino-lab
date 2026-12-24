@@ -237,13 +237,90 @@ dolceFace.add(dolceHair);
 const pinkMat = new THREE.MeshStandardMaterial({ color: srgb('#f49ac1'), roughness: 0.65 });
 mesh(dolceFace, new THREE.SphereGeometry(1, 16, 12), pinkMat, 'DolceNose',
   [0, -0.380, 0.100], [0.022, 0.028, 0.020]);
-const dolceSmile = mesh(dolceFace, new THREE.TorusGeometry(0.055, 0.016, 10, 28, Math.PI), outlineMat,
-  'DolceSmile', [0, -0.465, 0.100], [1, 0.85, 1]);
+const dolceMouth = new THREE.Group();
+dolceMouth.name = 'DolceMouth';
+dolceMouth.position.set(0, -0.475, 0);
+const dolceSmileGroup = new THREE.Group();
+dolceSmileGroup.name = 'DolceMouthSorrisetto';
+const dolceSmile = mesh(dolceSmileGroup,
+  new THREE.TorusGeometry(0.055, 0.016, 10, 28, Math.PI), outlineMat,
+  'DolceSmile', [0, 0.010, 0.100], [1, 0.85, 1]);
 dolceSmile.rotation.z = Math.PI;
+dolceMouth.add(dolceSmileGroup);
+
+const heartShape = new THREE.Shape();
+heartShape.moveTo(0, -0.045);
+heartShape.bezierCurveTo(-0.075, 0.010, -0.055, 0.065, -0.025, 0.065);
+heartShape.bezierCurveTo(-0.008, 0.065, 0, 0.050, 0, 0.038);
+heartShape.bezierCurveTo(0, 0.050, 0.008, 0.065, 0.025, 0.065);
+heartShape.bezierCurveTo(0.055, 0.065, 0.075, 0.010, 0, -0.045);
+const heartGroup = new THREE.Group();
+heartGroup.name = 'DolceMouthCuoricino';
+mesh(heartGroup, new THREE.ShapeGeometry(heartShape, 24), outlineMat,
+  'DolceHeartOutline', [0, -0.005, 0.096], [1.22, 1.22, 1]);
+const heartMat = new THREE.MeshStandardMaterial({
+  color: srgb('#f472b6'), roughness: 0.45, metalness: 0
+});
+mesh(heartGroup, new THREE.ShapeGeometry(heartShape, 24), heartMat,
+  'DolceHeart', [0, -0.005, 0.102]);
+heartGroup.visible = false;
+dolceMouth.add(heartGroup);
+
+const catGroup = new THREE.Group();
+catGroup.name = 'DolceMouthGattino';
+[-1, 1].forEach(side => {
+  const arc = mesh(catGroup,
+    new THREE.TorusGeometry(0.038, 0.014, 10, 24, Math.PI), outlineMat,
+    side < 0 ? 'DolceCatArcLeft' : 'DolceCatArcRight',
+    [side * 0.038, 0.012, 0.100], [1, 0.9, 1]);
+  arc.rotation.z = Math.PI;
+});
+catGroup.visible = false;
+dolceMouth.add(catGroup);
+dolceFace.add(dolceMouth);
+
 [-1, 1].forEach(side => mesh(dolceFace, new THREE.SphereGeometry(1, 16, 12), pinkMat,
   side < 0 ? 'DolceLeftBlush' : 'DolceRightBlush',
   [side * 0.50, -0.42, 0.090], [0.125, 0.068, 0.016]));
 head.add(dolceFace);
+
+let irisColor = '#2563eb';
+let hairColor = '#241a16';
+let mouthType = 'sorrisetto';
+function setIrisColor(hex) {
+  irisColor = hex;
+  irisMat.color.set(srgb(hex));
+  irisMat.emissive.set(srgb(hex));
+  document.querySelectorAll('[data-iris]').forEach(button =>
+    button.classList.toggle('active', button.dataset.iris.toLowerCase() === hex.toLowerCase()));
+}
+function setHairColor(hex) {
+  hairColor = hex;
+  hairMat.color.set(srgb(hex));
+  const picker = document.querySelector('#hair-color');
+  if (picker) picker.value = hex;
+  document.querySelectorAll('[data-hair]').forEach(button =>
+    button.classList.toggle('active', button.dataset.hair.toLowerCase() === hex.toLowerCase()));
+}
+function setMouthType(type) {
+  if (!['cuoricino', 'sorrisetto', 'gattino'].includes(type)) type = 'sorrisetto';
+  mouthType = type;
+  dolceSmileGroup.visible = type === 'sorrisetto';
+  heartGroup.visible = type === 'cuoricino';
+  catGroup.visible = type === 'gattino';
+  document.querySelectorAll('[data-mouth]').forEach(button =>
+    button.classList.toggle('active', button.dataset.mouth === type));
+}
+document.querySelectorAll('[data-iris]').forEach(button =>
+  button.addEventListener('click', () => setIrisColor(button.dataset.iris)));
+document.querySelectorAll('[data-hair]').forEach(button =>
+  button.addEventListener('click', () => setHairColor(button.dataset.hair)));
+document.querySelector('#hair-color')?.addEventListener('input', event => setHairColor(event.target.value));
+document.querySelectorAll('[data-mouth]').forEach(button =>
+  button.addEventListener('click', () => setMouthType(button.dataset.mouth)));
+setIrisColor(irisColor);
+setHairColor(hairColor);
+setMouthType(mouthType);
 
 let maskType = 'viso';
 function setMaskType(type) {
@@ -251,6 +328,8 @@ function setMaskType(type) {
   eyes.forEach(eye => { eye.visible = type !== 'dolce'; });
   face.visible = type === 'viso';
   dolceFace.visible = type === 'dolce';
+  const dolceOptions = document.querySelector('#dolce-options');
+  if (dolceOptions) dolceOptions.hidden = type !== 'dolce';
   document.querySelectorAll('[data-mask]').forEach(button =>
     button.classList.toggle('active', button.dataset.mask === type));
 }
@@ -298,6 +377,9 @@ function updateFace(dt, time) {
     dolceEyes.forEach(eye => eye.scale.set(
       Math.max(0.6, Math.min(1.2, current.eyeScaleX)),
       Math.max(0.35, Math.min(1.25, current.eyeScaleY)), 1));
+    // In the original Dolce mode the mouth stays closed, including while speaking.
+    const speakingPulse = expression === 'parla' ? 1 + 0.035 * Math.sin(time * 7) : 1;
+    dolceMouth.scale.setScalar(speakingPulse);
   }
   arcEyes.forEach(eye => {
     eye.visible = target.arc;
