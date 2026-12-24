@@ -46,14 +46,17 @@ h2 { margin:0 0 4px; font-size:19px; font-weight:700; letter-spacing:-.02em; }
   background:#17617f; border-color:#65dff4; color:#fff;
   box-shadow:0 0 0 1px rgba(101,223,244,.18) inset;
 }
-.expression-grid { grid-template-columns:repeat(6,minmax(0,1fr)); }
+.expression-groups { display:grid; gap:14px; max-height:340px; overflow-y:auto; padding-right:4px; scrollbar-width:thin; }
+.expression-group h3 { margin:0 0 7px; color:#8fb6dd; font-size:11px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; }
+.expression-grid { grid-template-columns:repeat(auto-fill,minmax(104px,1fr)); }
 #prototype-note { margin:15px 4px 0; color:#7898bc; font-size:11px; text-align:center; }
 @media(max-width:650px) {
   .app { padding:17px 12px 16px; }
   .topbar { margin-bottom:13px; }
   .stage { height:46vh; min-height:280px; border-radius:19px; }
   .controls { padding:15px 12px; }
-  .expression-grid { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+  .expression-grid { grid-template-columns:repeat(auto-fill,minmax(96px,1fr)); gap:8px; }
+  .expression-groups { max-height:300px; }
   .expression-grid button { padding:12px 5px; font-size:13px; }
   .subtitle { font-size:12px; }
   .status { padding:6px 8px; font-size:9px; }
@@ -76,18 +79,33 @@ h2 { margin:0 0 4px; font-size:19px; font-weight:700; letter-spacing:-.02em; }
 
 #emotion-effects { position:absolute; inset:0; z-index:2; pointer-events:none; overflow:hidden; }
 .emotion-mark {
-  position:absolute; top:13%; right:19%; color:#fff2a8; font-size:clamp(28px,6vw,52px);
+  position:absolute; translate:-50% -50%;
+  width:calc(clamp(30px,7vw,58px) * var(--effect-size,1));
+  height:calc(clamp(30px,7vw,58px) * var(--effect-size,1));
+  display:grid; place-items:center;
+  color:#fff2a8; font-size:calc(clamp(28px,6vw,52px) * var(--effect-size,1));
   font-weight:900; line-height:1; text-shadow:0 3px 16px rgba(0,0,0,.4),0 0 18px rgba(125,249,255,.55);
-  opacity:0; transform:translateY(12px) scale(.65);
-  animation:emotion-pop 1.35s ease-out var(--effect-delay,0ms) both;
+  opacity:0;
+  animation:emotion-pop var(--effect-duration,1400ms) ease-in-out var(--effect-delay,0ms) infinite;
 }
-.emotion-mark[data-effect="heart"],.emotion-mark[data-effect="tear"] { color:#ff9ecb; }
+.emotion-mark svg { width:100%; height:100%; overflow:visible; fill:currentColor;
+  filter:drop-shadow(0 3px 10px rgba(0,0,0,.35)) drop-shadow(0 0 12px rgba(125,249,255,.35)); }
+.emotion-mark svg .fx-shine { fill:rgba(255,255,255,.75); }
+.emotion-mark[data-effect="heart"] { color:#ff7eb6; }
+.emotion-mark[data-effect="question"] { color:#ffe28a; }
+.emotion-mark[data-effect="sweat"] { color:#7dd3fc; }
+.emotion-mark[data-effect="tear"] { color:#93c5fd; }
+.emotion-mark[data-effect="star"] { color:#ffd93d; }
+.emotion-mark[data-effect="anger-mark"] { color:#ff6b6b; }
+.emotion-mark[data-effect="sleep-z"] { color:#a5b4fc; }
+.emotion-mark[data-effect="ellipsis"] { color:#c4b5fd; }
 .emotion-mark[data-effect="exclamation"],.emotion-mark[data-effect="attention"] { color:#ffe28a; }
 @keyframes emotion-pop {
-  0% { opacity:0; transform:translateY(12px) scale(.55) rotate(-12deg); }
-  18% { opacity:var(--effect-intensity); transform:translateY(0) scale(1.12) rotate(5deg); }
-  72% { opacity:var(--effect-intensity); transform:translateY(-8px) scale(1) rotate(0); }
-  100% { opacity:0; transform:translateY(-22px) scale(.82); }
+  0% { opacity:0; transform:translateY(14px) scale(.55) rotate(calc(var(--effect-rotation,0deg) - 12deg)); }
+  16% { opacity:var(--effect-intensity); transform:translateY(0) scale(1.1) rotate(var(--effect-rotation,0deg)); }
+  50% { opacity:var(--effect-intensity); transform:translateY(-9px) scale(1) rotate(var(--effect-rotation,0deg)); }
+  84% { opacity:var(--effect-intensity); transform:translateY(-14px) scale(.96) rotate(var(--effect-rotation,0deg)); }
+  100% { opacity:0; transform:translateY(-22px) scale(.85) rotate(var(--effect-rotation,0deg)); }
 }
 .intensity-slider { display:block; width:100%; accent-color:#65dff4; min-height:28px; }
 #intensity-value { color:#7ce4f7; font-size:15px; font-weight:800; }
