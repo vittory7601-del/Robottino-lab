@@ -324,22 +324,49 @@ function updateFace(dt, time) {
   }
 }
 
-let pointerDown = false, previousX = 0, previousY = 0;
-renderer.domElement.addEventListener('pointerdown', event => {
-  pointerDown = true; previousX = event.clientX; previousY = event.clientY;
-  renderer.domElement.setPointerCapture(event.pointerId);
+const activePointers = new Map();
+let previousX = 0, previousY = 0, pinchDistance = 0;
+const canvas = renderer.domElement;
+function distanceBetweenPointers() {
+  const points = [...activePointers.values()];
+  if (points.length < 2) return 0;
+  return Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+}
+canvas.addEventListener('pointerdown', event => {
+  activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  canvas.setPointerCapture(event.pointerId);
+  if (activePointers.size === 1) {
+    previousX = event.clientX; previousY = event.clientY;
+  } else if (activePointers.size === 2) {
+    pinchDistance = distanceBetweenPointers();
+  }
 });
-renderer.domElement.addEventListener('pointerup', () => { pointerDown = false; });
-renderer.domElement.addEventListener('pointercancel', () => { pointerDown = false; });
-renderer.domElement.addEventListener('pointermove', event => {
-  if (!pointerDown) return;
-  const dx = event.clientX - previousX;
-  const dy = event.clientY - previousY;
+function releasePointer(event) {
+  activePointers.delete(event.pointerId);
+  pinchDistance = activePointers.size === 2 ? distanceBetweenPointers() : 0;
+}
+canvas.addEventListener('pointerup', releasePointer);
+canvas.addEventListener('pointercancel', releasePointer);
+canvas.addEventListener('pointermove', event => {
+  if (!activePointers.has(event.pointerId)) return;
+  const previous = activePointers.get(event.pointerId);
+  activePointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (activePointers.size >= 2) {
+    const nextDistance = distanceBetweenPointers();
+    if (pinchDistance > 0 && nextDistance > 0) {
+      camera.position.z = THREE.MathUtils.clamp(
+        camera.position.z - (nextDistance - pinchDistance) * 0.012, 3.2, 6.5
+      );
+    }
+    pinchDistance = nextDistance;
+    return;
+  }
+  const dx = event.clientX - previous.x;
+  const dy = event.clientY - previous.y;
   robot.rotation.y += dx * 0.006;
   robot.rotation.x = THREE.MathUtils.clamp(robot.rotation.x + dy * 0.004, -0.28, 0.28);
-  previousX = event.clientX; previousY = event.clientY;
 });
-renderer.domElement.addEventListener('wheel', event => {
+canvas.addEventListener('wheel', event => {
   camera.position.z = THREE.MathUtils.clamp(camera.position.z + event.deltaY * 0.003, 3.2, 6.5);
 }, { passive: true });
 
