@@ -20,6 +20,7 @@
 
     <section class="stage" aria-label="Anteprima tridimensionale della maschera">
       <div id="viewport"></div>
+      <div id="emotion-effects" aria-hidden="true"></div>
       <div class="stage-note">Trascina per ruotare · Pizzica o usa la rotellina per zoomare</div>
     </section>
 
@@ -96,7 +97,16 @@
         <button type="button" data-expression="parla">💬 Parla</button>
       </div>
     </section>
-    <p id="prototype-note">Versione di lavoro: non modifica Robottino Adult.</p>
+    <section class="controls" aria-labelledby="intensity-heading">
+      <div class="section-heading">
+        <div><h2 id="intensity-heading">Intensità emotiva</h2><p>Regola quanto è marcata l'espressione.</p></div>
+        <output id="intensity-value" for="emotion-intensity">60%</output>
+      </div>
+      <input id="emotion-intensity" class="intensity-slider" type="range" min="0" max="100" step="5" value="60" aria-label="Intensità emotiva">
+      <div class="intensity-scale"><span>Delicata</span><span>Intensa</span></div>
+      <p id="effect-description" class="effect-description" aria-live="polite">Effetti visivi: scintille</p>
+    </section>
+    <p id="prototype-note">Versione di lavoro: motore emotivo in sviluppo. Non modifica Robottino Adult.</p>
   </main>
   <script type="module" src="./src/main.js"></script>
 </body>
