@@ -3,7 +3,8 @@ import { createEmotionalIntent, resolveEmotionalIntent, EMOTION_CATALOG } from '
 import {
   NEUTRAL_POSE, createTransition, sampleTransition, isTransitionDone,
   blinkEnvelope, nextBlinkDelay, clampGaze, clamp, mouthRenderParams,
-  eyelashRenderParams
+  eyelashRenderParams, donutEyeRenderParams, dolceLidRenderParams,
+  noseRenderParams
 } from './face-pose.js';
 import './style.css';
 
@@ -274,6 +275,7 @@ mesh(head, lipGeometry, rimMaterial, 'MaskSetting', [0, -0.24, 0.4016]);
 const eyes = [];
 const arcEyes = [];
 const dotEyes = [];
+const ringEyes = [];
 const lowerLids = [];
 const eyeLashes = [];
 const lashMaterial = new THREE.MeshStandardMaterial({
@@ -297,9 +299,37 @@ const lowerLidMat = new THREE.MeshStandardMaterial({
   const dot = mesh(eye, new THREE.SphereGeometry(1, 16, 12),
     glow, 'EyeDot', [0, 0.02, 0], [0.068, 0.088, 0.03]);
   dot.visible = false;
+  // Donut eye for Con viso (Betty, 24 Dec 2026): regular luminous ring
+  // with dark centre hole and a small pupil that travels with the gaze.
+  // Concept like Orbit, geometry drawn for Robottino; Semplice keeps
+  // its small dot eyes unchanged.
+  const ring = new THREE.Group();
+  ring.name = 'DonutEye';
+  ring.position.set(0, 0.02, 0.002);
+  const holeMat = new THREE.MeshStandardMaterial({
+    color: srgb('#07182e'), roughness: 0.6 });
+  const hole = mesh(ring, new THREE.CircleGeometry(0.060, 32), holeMat,
+    'DonutHole', [0, 0, -0.004]);
+  hole.castShadow = false;
+  const ringMesh = mesh(ring, new THREE.TorusGeometry(0.082, 0.026, 14, 44),
+    glow, 'DonutRing', [0, 0, 0]);
+  ringMesh.castShadow = false;
+  const pupilMatRing = glow.clone(); pupilMatRing.transparent = true;
+  const ringPupil = mesh(ring, new THREE.SphereGeometry(1, 14, 10),
+    pupilMatRing, 'DonutPupil', [0, 0, 0.010], [0.020, 0.020, 0.012]);
+  ringPupil.castShadow = false;
+  const ringHighlight = mesh(ring, new THREE.SphereGeometry(1, 12, 10),
+    eyeHighlightMat, 'DonutHighlight', [-0.052, 0.058, 0.024],
+    [0.014, 0.014, 0.008]);
+  ringHighlight.castShadow = false;
+  ring.userData = { hole, ringMesh, ringPupil, pupilMatRing, ringHighlight };
+  ring.visible = false;
+  eye.add(ring);
+  ringEyes.push(ring);
   const highlight = mesh(eye, new THREE.SphereGeometry(1, 12, 10), eyeHighlightMat,
     'EyeHighlight', [-0.026, 0.052, 0.028], [0.016, 0.016, 0.010]);
   highlight.castShadow = false;
+  ring.userData.standaloneHighlight = highlight;
   // Faint lower-lid hint under the eye; opacity follows heaviness/calm.
   const lid = mesh(eye, taperedTube(arcPoints(0.105, Math.PI * 1.18, Math.PI * 1.82, 16), 0.0075),
     lowerLidMat.clone(), 'LowerLid', [0, 0.015, -0.004]);
@@ -333,13 +363,27 @@ const browMaterial = new THREE.MeshStandardMaterial({
   const geometry = new THREE.TubeGeometry(curve, 18, 0.012, 6, false);
   const brow = mesh(face, geometry, browMaterial,
     side < 0 ? 'LeftBrow' : 'RightBrow',
-    [side * 0.30, -0.115, 0.3749]);
+    [side * 0.30, -0.098, 0.3749]);
   brow.rotation.z = side * -0.12;
   brow.userData.side = side;
   brows.push(brow);
 });
-const nose = mesh(face, new THREE.SphereGeometry(1, 16, 12), glow, 'Nose',
-  [0, -0.36, 0.382], [0.042, 0.058, 0.030]);
+// Small soft triangular nose (Betty, 24 Dec 2026): rounded corners,
+// tip pointing down, clearly smaller than the old oval nose.
+function triangleNoseGeometry() {
+  const n = noseRenderParams({ scale: 1, point: 1 });
+  const shape = new THREE.Shape();
+  shape.moveTo(-n.halfWidth + n.corner, n.topY);
+  shape.lineTo(n.halfWidth - n.corner, n.topY);
+  shape.quadraticCurveTo(n.halfWidth, n.topY, n.halfWidth * 0.72, n.topY - n.corner);
+  shape.lineTo(n.corner * 0.7, n.tipY + n.corner);
+  shape.quadraticCurveTo(0, n.tipY, -n.corner * 0.7, n.tipY + n.corner);
+  shape.lineTo(-n.halfWidth * 0.72, n.topY - n.corner);
+  shape.quadraticCurveTo(-n.halfWidth, n.topY, -n.halfWidth + n.corner, n.topY);
+  return new THREE.ShapeGeometry(shape, 12);
+}
+const nose = mesh(face, triangleNoseGeometry(), glow, 'Nose',
+  [0, -0.368, 0.382]);
 const cheekMaterial = new THREE.MeshStandardMaterial({
   color: srgb('#f49ac1'), transparent: true, opacity: 0, roughness: 0.7
 });
@@ -406,6 +450,7 @@ const dolceLashes = [];
 const dolceLashMat = new THREE.MeshStandardMaterial({
   color: srgb('#241a16'), transparent: true, opacity: 0, roughness: 0.8
 });
+const dolceLids = [];
 const dolceIrisParts = [];
 const dolcePupilParts = [];
 const dolceHighlightParts = [];
@@ -431,6 +476,35 @@ function addSparkle(parent, x, y, z, size) {
   addSparkle(eye, -0.055, -0.060, 0.146, 0.055);
   dolceFace.add(eye);
   dolceEyes.push(eye);
+  // Animated Dolce eyelids (Betty, 24 Dec 2026): soft pink upper and
+  // lower lids with a brown edge line; they descend/rise with blink,
+  // wink, heaviness and emotion instead of squashing the whole eye.
+  const lidGroup = new THREE.Group();
+  lidGroup.name = side < 0 ? 'DolceLeftLids' : 'DolceRightLids';
+  lidGroup.position.set(side * 0.30, -0.26, 0.165);
+  const lidMat = new THREE.MeshStandardMaterial({
+    color: srgb('#efa8c4'), roughness: 0.65, side: THREE.DoubleSide });
+  // Flat half-disc segments matching the eye outline: parked at the rim
+  // when open, meeting at the centre line when closed.
+  const upperLid = mesh(lidGroup,
+    new THREE.CircleGeometry(0.174, 36, 0, Math.PI),
+    lidMat, 'DolceUpperLid', [0, 0.170, 0], [1, 1.06, 1]);
+  upperLid.castShadow = false;
+  const upperEdge = mesh(lidGroup,
+    taperedTube(arcPoints(0.170, Math.PI * 1.04, Math.PI * 1.96, 24), 0.006),
+    outlineMat, 'DolceUpperLidEdge', [0, 0.170, 0.006], [1, 0.42, 1]);
+  upperEdge.castShadow = false;
+  const lowerLid = mesh(lidGroup,
+    new THREE.CircleGeometry(0.166, 36, Math.PI, Math.PI),
+    lidMat, 'DolceLowerLid', [0, -0.175, 0], [1, 1.06, 1]);
+  lowerLid.castShadow = false;
+  const lowerEdge = mesh(lidGroup,
+    taperedTube(arcPoints(0.162, Math.PI * 0.06, Math.PI * 0.94, 24), 0.005),
+    outlineMat, 'DolceLowerLidEdge', [0, -0.175, 0.006], [1, 0.38, 1]);
+  lowerEdge.castShadow = false;
+  lidGroup.userData = { upperLid, upperEdge, lowerLid, lowerEdge };
+  dolceFace.add(lidGroup);
+  dolceLids.push(lidGroup);
 });
 [-1, 1].forEach((side, index) => {
   const lashes = makeLashes(4, 0.0075, dolceLashMat.clone(),
@@ -450,17 +524,22 @@ const dolceHair = new THREE.Group();
   [side * 0.585, -0.045, 0.070], [0.075, 0.155, 0.028]));
 dolceFace.add(dolceHair);
 const dolceBrows = [];
+const dolceBrowMat = new THREE.MeshStandardMaterial({
+  color: srgb('#8a5a3b'), roughness: 0.7 });
 [-1, 1].forEach(side => {
-  const brow = mesh(dolceFace, new THREE.TorusGeometry(0.085, 0.011, 8, 24, Math.PI), hairMat,
+  // Small thin Dolce brows (Betty, 24 Dec 2026): in front of the fringe
+  // so they read clearly, short and thin so they never look like eyes
+  // or lashes; animated by the same brow channels, more gently.
+  const brow = mesh(dolceFace, new THREE.TorusGeometry(0.078, 0.0145, 8, 24, Math.PI), dolceBrowMat,
     side < 0 ? 'DolceLeftBrow' : 'DolceRightBrow',
-    [side * 0.30, -0.058, 0.105], [1, 0.55, 1]);
+    [side * 0.30, -0.072, 0.188], [0.95, 0.50, 1]);
   brow.rotation.z = side * -0.08;
   brow.userData.side = side;
   dolceBrows.push(brow);
 });
 const pinkMat = new THREE.MeshStandardMaterial({ color: srgb('#f49ac1'), roughness: 0.65 });
-const dolceNose = mesh(dolceFace, new THREE.SphereGeometry(1, 16, 12), pinkMat, 'DolceNose',
-  [0, -0.380, 0.100], [0.022, 0.028, 0.020]);
+const dolceNose = mesh(dolceFace, triangleNoseGeometry(), pinkMat, 'DolceNose',
+  [0, -0.388, 0.108], [0.72, 0.72, 1]);
 const dolceMouth = new THREE.Group();
 dolceMouth.name = 'DolceMouth';
 dolceMouth.position.set(0, -0.452, 0);
@@ -735,13 +814,32 @@ function applyPose(pose, time) {
       -0.26 + ep.y * 0.05 + gazeY * 0.02, 0.3749);
     const arc = arcEyes[index];
     const dot = dotEyes[index];
-    arc.visible = ep.arc > 0.5;
-    dot.visible = ep.arc <= 0.5;
+    const ring = ringEyes[index];
+    const useArc = ep.arc > 0.5;
+    arc.visible = useArc;
+    // Con viso: donut ring eyes. Semplice: original small dot eyes.
+    dot.visible = !useArc && maskType === 'classica';
+    ring.visible = !useArc && maskType === 'viso';
+    ring.userData.standaloneHighlight.visible = dot.visible;
     arc.scale.set(ep.width, ep.height * openness, 1);
     arc.rotation.z = ep.tilt * side + ep.flip * Math.PI;
     dot.scale.set(0.070 * ep.width, 0.090 * ep.height * openness, 0.03);
     dot.rotation.z = ep.tilt * side;
     dot.position.set(gazeX * 0.022, 0.02 + gazeY * 0.02, 0);
+    if (ring.visible) {
+      const rp = donutEyeRenderParams(ep, lidClosure[index], pose.eyeRing);
+      ring.scale.set(rp.scaleX, rp.scaleY, 1);
+      ring.rotation.z = ep.tilt * side;
+      ring.position.set(gazeX * 0.010, 0.02 + gazeY * 0.012, 0.002);
+      const u = ring.userData;
+      u.ringMesh.scale.set(1, 1, rp.tubeScale);
+      u.hole.scale.set(rp.holeScale, rp.holeScale, 1);
+      u.ringPupil.position.set(gazeX * rp.pupilTravel,
+        gazeY * rp.pupilTravel * 0.8, 0.010);
+      u.pupilMatRing.opacity = rp.pupilOpacity;
+      u.ringPupil.visible = rp.pupilOpacity > 0.03;
+      u.ringHighlight.visible = rp.closure < 0.6;
+    }
     const lid = lowerLids[index];
     lid.material.opacity = 0.05 + pose.eyelid.heaviness * 0.38 + (1 - openness) * 0.10;
     lid.scale.set(ep.width, Math.max(0.35, ep.height * openness), 1);
@@ -753,7 +851,9 @@ function applyPose(pose, time) {
     const lashParams = eyelashRenderParams(pose.eyelashes, lashClosure,
       maskType, eyelashesEnabled);
     const arcBlend = clamp(ep.arc, 0, 1);
-    const dotRoots = [[0.052, 0.084], [0.070, 0.064], [0.080, 0.034]];
+    const dotRoots = maskType === 'viso'
+      ? [[0.058, 0.098], [0.086, 0.072], [0.102, 0.032]]
+      : [[0.052, 0.084], [0.070, 0.064], [0.080, 0.034]];
     const arcRoots = [[0.082, 0.058], [0.116, 0.022], [0.138, -0.026]];
     const rootsOpen = dotRoots.map(([x, y], i) => [
       (x + (arcRoots[i][0] - x) * arcBlend) * ep.width,
@@ -770,12 +870,12 @@ function applyPose(pose, time) {
     const side = brow.userData.side;
     const bp = browPoses[index];
     brow.position.set(side * 0.30,
-      -0.115 + bp.lift * 0.045 + (bp.gap - 1) * 0.035, 0.3749);
+      -0.098 + bp.lift * 0.045 + (bp.gap - 1) * 0.035, 0.3749);
     brow.rotation.z = side * (-0.12 - bp.innerTilt * 0.38 + bp.outerTilt * 0.18);
     brow.scale.set(bp.length, bp.thickness / 0.18 * (0.75 + Math.abs(bp.curve) * 0.45), 1);
   });
 
-  nose.scale.set(0.042 * pose.nose.scale, 0.058 * pose.nose.scale, 0.030);
+  nose.scale.set(pose.nose.scale, pose.nose.scale, 1);
   nose.rotation.z = pose.nose.tilt;
   cheekMaterial.opacity = pose.cheek.blush * 0.75;
   cheeks.forEach(cheek => cheek.scale.set(
@@ -819,8 +919,28 @@ function applyPose(pose, time) {
       const openness = clamp(ep.open * (1 - Math.min(lidClosure[index], 0.78) * 0.9), 0.16, 1.45);
       eyeGroup.position.set((index === 0 ? -1 : 1) * 0.30 + ep.x * 0.04,
         -0.26 + ep.y * 0.04, 0);
+      // The lids do the closing now; the eye itself only squashes a
+      // little so iris/pupil keep their shape under the lids.
       eyeGroup.scale.set(clamp(ep.width, 0.6, 1.35),
-        clamp(ep.height * openness, 0.12, 1.45), 1);
+        clamp(ep.height * (0.55 + openness * 0.45), 0.30, 1.45), 1);
+      const lidParams = dolceLidRenderParams(
+        Math.max(lidClosure[index], (1 - openness / 1.15) * 0.55),
+        pose.eyelid.heaviness);
+      const lidGroup = dolceLids[index];
+      lidGroup.position.set(eyeGroup.position.x, eyeGroup.position.y, 0.165);
+      lidGroup.rotation.z = eyeGroup.rotation.z;
+      lidGroup.scale.set(clamp(ep.width, 0.6, 1.35), clamp(ep.height, 0.5, 1.4), 1);
+      const lu = lidGroup.userData;
+      const upperY = 0.170 - lidParams.upperCoverage * 0.190;
+      lu.upperLid.position.y = upperY;
+      lu.upperEdge.position.y = upperY;
+      lu.upperLid.visible = lidParams.upperCoverage > 0.04;
+      lu.upperEdge.visible = lu.upperLid.visible;
+      const lowerY = -0.175 + lidParams.lowerCoverage * 0.265;
+      lu.lowerLid.position.y = lowerY;
+      lu.lowerEdge.position.y = lowerY;
+      lu.lowerLid.visible = lidParams.lowerCoverage > 0.04;
+      lu.lowerEdge.visible = lu.lowerLid.visible;
       eyeGroup.rotation.z = ep.tilt * (index === 0 ? -1 : 1);
       const side = index === 0 ? -1 : 1;
       const lashClosure = clamp(Math.max(lidClosure[index],
@@ -829,7 +949,7 @@ function applyPose(pose, time) {
         'dolce', eyelashesEnabled);
       lashParams.lengthScale *= 1.18;
       const lashGroup = dolceLashes[index];
-      lashGroup.position.set(eyeGroup.position.x, eyeGroup.position.y, 0.158);
+      lashGroup.position.set(eyeGroup.position.x, eyeGroup.position.y, 0.178);
       lashGroup.rotation.z = eyeGroup.rotation.z;
       layoutLashes(lashGroup, side, lashParams,
         [[0.078, 0.148], [0.122, 0.128], [0.156, 0.088], [0.172, 0.038]],
@@ -849,11 +969,11 @@ function applyPose(pose, time) {
       const side = brow.userData.side;
       const bp = browPoses[index];
       brow.position.set(side * 0.30,
-        -0.058 + bp.lift * 0.04 + (bp.gap - 1) * 0.03, 0.105);
-      brow.rotation.z = side * (-0.08 - bp.innerTilt * 0.34 + bp.outerTilt * 0.16);
-      brow.scale.set(bp.length, 0.55 * (bp.thickness / 0.18), 1);
+        -0.072 + bp.lift * 0.038 + (bp.gap - 1) * 0.028, 0.188);
+      brow.rotation.z = side * (-0.08 - bp.innerTilt * 0.32 + bp.outerTilt * 0.15);
+      brow.scale.set(0.95 * bp.length, 0.50 * (bp.thickness / 0.18), 1);
     });
-    dolceNose.scale.set(0.022 * pose.nose.scale, 0.028 * pose.nose.scale, 0.020);
+    dolceNose.scale.set(0.72 * pose.nose.scale, 0.72 * pose.nose.scale, 1);
     dolceNose.rotation.z = pose.nose.tilt;
     dolceBlushMaterial.opacity = 0.35 + pose.cheek.blush * 0.65;
     dolceCheeks.forEach(cheek => cheek.scale.set(

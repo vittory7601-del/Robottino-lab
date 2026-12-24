@@ -29,11 +29,18 @@ export const NEUTRAL_POSE = Object.freeze({
   // when the eyelid closes. Amount/length/curl are clamped below so the
   // lashes can never read as brows or as a second pair of eyes.
   eyelashes: { amount: 0.78, length: 1, curl: 0.48 },
+  // Donut eyes for Con viso (Betty, 24 Dec 2026): two luminous rings
+  // with a dark centre hole, conceptually like Orbit, drawn for
+  // Robottino. Thickness/hole are clamped so the ring stays a ring:
+  // never a filled dot, never a thin circle lost on the mask.
+  eyeRing: { thickness: 1, hole: 1 },
   browL: brow(),
   browR: brow(),
   mouth: { curve: 0.15, open: 0, width: 1, asymmetry: 0, y: 0, oShape: 0 },
   cheek: { blush: 0, size: 1 },
-  nose: { scale: 1, tilt: 0 },
+  // Small triangular nose (Betty, 24 Dec 2026): point 1 = soft
+  // rounded triangle, 0 = rounder; scale stays small by clamp.
+  nose: { scale: 1, tilt: 0, point: 1 },
   head: { tilt: 0, pitch: 0, yaw: 0, bobAmp: 0.004, bobFreq: 0.35, swayAmp: 0.003, swayFreq: 0.22 },
   motionAmp: 1
 });
@@ -55,6 +62,7 @@ export const POSE_RANGES = {
   'eyelid.winkR': [0, 1], 'eyelid.heaviness': [0, 1],
   'eyelashes.amount': [0, 1.15], 'eyelashes.length': [0.45, 1.25],
   'eyelashes.curl': [-1, 1],
+  'eyeRing.thickness': [0.55, 1.45], 'eyeRing.hole': [0.55, 1.3],
   'browL.lift': [-0.5, 1.2], 'browR.lift': [-0.5, 1.2],
   'browL.innerTilt': [-1, 1], 'browR.innerTilt': [-1, 1],
   'browL.outerTilt': [-1, 1], 'browR.outerTilt': [-1, 1],
@@ -67,7 +75,7 @@ export const POSE_RANGES = {
   'mouth.width': [0.4, 1.5], 'mouth.asymmetry': [-1, 1],
   'mouth.y': [-0.6, 0.6], 'mouth.oShape': [0, 1],
   'cheek.blush': [0, 1], 'cheek.size': [0.5, 1.6],
-  'nose.scale': [0.6, 1.5], 'nose.tilt': [-0.6, 0.6],
+  'nose.scale': [0.45, 1.15], 'nose.tilt': [-0.6, 0.6], 'nose.point': [0, 1],
   'head.tilt': [-0.5, 0.5], 'head.pitch': [-0.5, 0.5], 'head.yaw': [-0.6, 0.6],
   'head.bobAmp': [0, 0.05], 'head.bobFreq': [0, 3],
   'head.swayAmp': [0, 0.05], 'head.swayFreq': [0, 3],
@@ -312,4 +320,69 @@ export function mouthInsideMask(mouth = {}, openAmount = null) {
   const b = MASK_PLATE_BOUNDS;
   return e.left >= b.left + b.margin && e.right <= b.right - b.margin
     && e.bottom >= b.bottom + b.margin && e.top <= b.top - b.margin;
+}
+
+/**
+ * Donut-eye rendering parameters for Con viso (Betty, 24 Dec 2026):
+ * a regular luminous ring with a dark centre hole and a small pupil
+ * that follows the gaze inside the hole. Blink/wink/heaviness squash
+ * the ring vertically into a closed arc line; happy arc poses keep
+ * using the arc geometry. Surprise grows the ring via eye height/open.
+ */
+export function donutEyeRenderParams(eye = {}, closure = 0, ring = {}) {
+  const closed = clamp(Number(closure) || 0, 0, 1);
+  const open = clamp(Number(eye.open) || 1, 0.05, 1.5);
+  const height = clamp(Number(eye.height) || 1, 0.4, 1.6);
+  const width = clamp(Number(eye.width) || 1, 0.55, 1.5);
+  const thickness = clamp(Number(ring.thickness) || 1, 0.55, 1.45);
+  const hole = clamp(Number(ring.hole) || 1, 0.55, 1.3);
+  const squash = clamp(open * height * (1 - closed * 0.94), 0.05, 1.7);
+  return {
+    closure: closed,
+    scaleX: clamp(width * (0.92 + open * 0.10), 0.5, 1.65),
+    scaleY: squash,
+    // Ring tube stays readable but never fills the hole.
+    tubeScale: clamp(thickness * (1 - closed * 0.25), 0.45, 1.45),
+    holeScale: clamp(hole * (1 - closed * 0.55), 0.3, 1.3),
+    // Pupil travels inside the hole and fades as the lid closes.
+    pupilTravel: clamp(0.030 * hole, 0.012, 0.042),
+    pupilOpacity: clamp(1 - closed * 1.6, 0, 1),
+    closedLine: closed > 0.82
+  };
+}
+
+/**
+ * Dolce eyelid rendering parameters (Betty, 24 Dec 2026): upper and
+ * lower lids animate with blink, wink, heaviness and how closed the
+ * emotion itself is. Coverage 0 = lids parked at the eye rim,
+ * 1 = eye fully covered by the two lids meeting at the centre line.
+ */
+export function dolceLidRenderParams(closure = 0, heaviness = 0) {
+  const closed = clamp(Math.max(Number(closure) || 0,
+    (Number(heaviness) || 0) * 0.72), 0, 1);
+  return {
+    closure: closed,
+    upperCoverage: clamp(closed * 0.98, 0, 1),
+    lowerCoverage: clamp(closed * 0.62, 0, 0.72),
+    // Iris/highlights dim under the lids instead of shining through.
+    irisDim: clamp(1 - closed * 0.85, 0.12, 1)
+  };
+}
+
+/**
+ * Small triangular nose parameters (Betty, 24 Dec 2026): a soft
+ * rounded triangle, clearly smaller than the old oval nose, always
+ * well inside the mask plate between eyes and mouth.
+ */
+export function noseRenderParams(nose = {}) {
+  const scale = clamp(Number(nose.scale) || 1, 0.45, 1.15);
+  const point = clamp(nose.point === undefined ? 1 : Number(nose.point), 0, 1);
+  return {
+    scale,
+    point,
+    halfWidth: 0.030 * scale * (1 - point * 0.12),
+    topY: 0.021 * scale,
+    tipY: -(0.020 + point * 0.015) * scale,
+    corner: 0.010 * scale
+  };
 }
