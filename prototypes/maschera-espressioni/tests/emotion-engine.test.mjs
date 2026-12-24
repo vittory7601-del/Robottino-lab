@@ -7,7 +7,8 @@ import {
 } from '../src/emotion-engine.js';
 import {
   NEUTRAL_POSE, makePose, clampPose, applyIntensity, interpolatePose,
-  blendPoses, createTransition, sampleTransition, blinkEnvelope, clampGaze
+  blendPoses, createTransition, sampleTransition, blinkEnvelope, clampGaze,
+  mouthRenderParams, MOUTH_D_START, MOUTH_D_FULL, mouthInsideMask, mouthExtents, MASK_PLATE_BOUNDS
 } from '../src/face-pose.js';
 
 const FASE_B = ['gioia', 'entusiasmo', 'tenerezza', 'affetto', 'tristezza',
@@ -157,4 +158,53 @@ test('miscela e intensità funzionano anche per le nuove emozioni', () => {
   assert.ok(mixed.effectDescriptors.length <= MAX_EFFECTS);
   const calm = resolveEmotionalIntent(createEmotionalIntent('rabbia', 0));
   assert.deepEqual(calm.pose, clampPose(NEUTRAL_POSE));
+});
+
+
+test('bocca A+B: arco base, D solo aperture forti, passaggio continuo', () => {
+  // A base: closed/small openings stay on the thin arc.
+  const rest = mouthRenderParams({ curve: 0.9, open: 0.08, width: 1.1 });
+  assert.equal(rest.dAmount, 0);
+  assert.ok(rest.arcAmount > 0.99);
+  assert.equal(mouthRenderParams({ curve: 0.9, open: MOUTH_D_START }).dAmount, 0);
+  // B: strong openings cross-fade to the D, full at MOUTH_D_FULL.
+  const mid = mouthRenderParams({ curve: 0.95, open: 0.6 });
+  assert.ok(mid.dAmount > 0 && mid.dAmount < 1, 'passaggio continuo, niente scatto');
+  assert.ok(Math.abs(mid.arcAmount + mid.dAmount - 1) < 1e-9);
+  const full = mouthRenderParams({ curve: 1, open: MOUTH_D_FULL });
+  assert.equal(full.dAmount, 1);
+  assert.equal(full.arcAmount, 0);
+  assert.ok(full.tongueAmount > 0, 'linguetta solo con D aperta');
+  // Catalog strong openings reach the D at full intensity.
+  for (const name of ['gioia', 'entusiasmo']) {
+    const pose = makePose(EMOTION_CATALOG[name].pose);
+    assert.ok(mouthRenderParams(pose.mouth).dAmount > 0, name);
+  }
+  const parla = makePose(EMOTION_CATALOG.parla.pose);
+  assert.ok(mouthRenderParams(parla.mouth, 0.9).dAmount > 0.9, 'parla apertura forte');
+  // Frown and O never become a D; O is its own outline amount.
+  assert.equal(mouthRenderParams({ curve: -0.8, open: 0.9 }).dAmount, 0);
+  const o = mouthRenderParams({ curve: 0, open: 0.9, oShape: 1 });
+  assert.equal(o.dAmount, 0);
+  assert.ok(o.oAmount > 0.9 && o.arcAmount < 0.1);
+  // Out-of-range values are clamped, never trusted.
+  const clamped = mouthRenderParams({ curve: 9, open: 9, width: 9 });
+  assert.equal(clamped.curve, 1);
+  assert.equal(clamped.open, 1);
+  assert.equal(clamped.width, 1.5);
+});
+
+
+test('bocca sempre dentro la maschera, anche D piena e Parla', () => {
+  for (const [name, entry] of Object.entries(EMOTION_CATALOG)) {
+    const pose = makePose(entry.pose);
+    assert.ok(mouthInsideMask(pose.mouth), `${name} intensità 100`);
+    assert.ok(mouthInsideMask(pose.mouth, 1), `${name} apertura massima`);
+  }
+  // Extreme parameters are clamped inside the plate with margin.
+  const extreme = { curve: 1, open: 1, width: 1.5, asymmetry: 1, y: -0.6, oShape: 0 };
+  assert.ok(mouthInsideMask(extreme, 1));
+  const e = mouthExtents(extreme, 1);
+  assert.ok(e.bottom >= MASK_PLATE_BOUNDS.bottom + MASK_PLATE_BOUNDS.margin);
+  assert.ok(e.right <= MASK_PLATE_BOUNDS.right - MASK_PLATE_BOUNDS.margin);
 });
