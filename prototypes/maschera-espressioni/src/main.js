@@ -184,6 +184,80 @@ const mouthO = mesh(face, new THREE.TorusGeometry(0.045, 0.024, 10, 24), glow,
 mouthO.visible = false;
 head.add(face);
 
+// Modalità Dolce: geometria ricostruita dai componenti della scheda originale v23.
+const dolceFace = new THREE.Group();
+dolceFace.name = 'DolceFace';
+dolceFace.visible = false;
+dolceFace.position.set(0, 0, 0.27);
+const outlineMat = new THREE.MeshStandardMaterial({ color: srgb('#4a2c1a'), roughness: 0.7 });
+const irisMat = new THREE.MeshStandardMaterial({ color: srgb('#2563eb'), emissive: srgb('#2563eb'), emissiveIntensity: 0.35, roughness: 0.25 });
+const pupilMat = new THREE.MeshStandardMaterial({ color: srgb('#1a120b'), roughness: 0.3 });
+const whiteMat = new THREE.MeshStandardMaterial({ color: srgb('#ffffff'), roughness: 0.35 });
+const sparkleMat = new THREE.MeshStandardMaterial({ color: srgb('#fff3b0'), emissive: srgb('#ffd93d'), emissiveIntensity: 0.9 });
+const dolceEyes = [];
+function addSparkle(parent, x, y, z, size) {
+  const star = new THREE.Group();
+  star.position.set(x, y, z);
+  mesh(star, new THREE.SphereGeometry(1, 12, 10), sparkleMat, 'SparkleV', [0, 0, 0], [0.16 * size, 0.55 * size, 0.10 * size]);
+  mesh(star, new THREE.SphereGeometry(1, 12, 10), sparkleMat, 'SparkleH', [0, 0, 0], [0.55 * size, 0.16 * size, 0.10 * size]);
+  parent.add(star);
+}
+[-1, 1].forEach(side => {
+  const eye = new THREE.Group();
+  eye.position.set(side * 0.30, -0.26, 0);
+  const sphere = new THREE.SphereGeometry(1, 20, 16);
+  mesh(eye, sphere, outlineMat, 'DolceEyeOutline', [0, 0, 0.082], [0.176, 0.186, 0.026]);
+  mesh(eye, sphere, whiteMat, 'DolceEyeWhite', [0, 0, 0.092], [0.164, 0.174, 0.028]);
+  mesh(eye, sphere, irisMat, 'DolceIris', [0, -0.005, 0.110], [0.122, 0.132, 0.030]);
+  mesh(eye, sphere, pupilMat, 'DolcePupil', [0, -0.005, 0.128], [0.060, 0.066, 0.028]);
+  const highlight = new THREE.MeshStandardMaterial({ color: srgb('#ffffff'), emissive: srgb('#ffffff'), emissiveIntensity: 0.6 });
+  mesh(eye, sphere, highlight, 'DolceEyeHighlight', [-0.040, 0.050, 0.142], [0.034, 0.034, 0.012]);
+  mesh(eye, sphere, highlight, 'DolceEyeHighlight2', [0.045, -0.055, 0.140], [0.019, 0.019, 0.010]);
+  addSparkle(eye, 0.035, 0.030, 0.148, 0.085);
+  addSparkle(eye, -0.055, -0.060, 0.146, 0.055);
+  dolceFace.add(eye);
+  dolceEyes.push(eye);
+});
+const hairMat = new THREE.MeshStandardMaterial({ color: srgb('#241a16'), roughness: 0.85 });
+const dolceHair = new THREE.Group();
+[-0.52, -0.36, -0.19, 0, 0.19, 0.36, 0.52].forEach((x, i) => {
+  mesh(dolceHair, new THREE.SphereGeometry(1, 16, 12), hairMat, 'DolceFringe',
+    [x, 0.075 - (i % 2) * 0.018, 0.072], [0.145, 0.105, 0.030]);
+});
+[-1, 1].forEach(side => mesh(dolceHair, new THREE.SphereGeometry(1, 16, 12), hairMat,
+  side < 0 ? 'DolceLeftSideLock' : 'DolceRightSideLock',
+  [side * 0.585, -0.045, 0.070], [0.075, 0.155, 0.028]));
+dolceFace.add(dolceHair);
+[-1, 1].forEach(side => {
+  const brow = mesh(dolceFace, new THREE.TorusGeometry(0.085, 0.011, 8, 24, Math.PI), hairMat,
+    side < 0 ? 'DolceLeftBrow' : 'DolceRightBrow',
+    [side * 0.30, -0.058, 0.105], [1, 0.55, 1]);
+  brow.rotation.z = side * -0.08;
+});
+const pinkMat = new THREE.MeshStandardMaterial({ color: srgb('#f49ac1'), roughness: 0.65 });
+mesh(dolceFace, new THREE.SphereGeometry(1, 16, 12), pinkMat, 'DolceNose',
+  [0, -0.380, 0.100], [0.022, 0.028, 0.020]);
+const dolceSmile = mesh(dolceFace, new THREE.TorusGeometry(0.055, 0.016, 10, 28, Math.PI), outlineMat,
+  'DolceSmile', [0, -0.465, 0.100], [1, 0.85, 1]);
+dolceSmile.rotation.z = Math.PI;
+[-1, 1].forEach(side => mesh(dolceFace, new THREE.SphereGeometry(1, 16, 12), pinkMat,
+  side < 0 ? 'DolceLeftBlush' : 'DolceRightBlush',
+  [side * 0.50, -0.42, 0.090], [0.125, 0.068, 0.016]));
+head.add(dolceFace);
+
+let maskType = 'viso';
+function setMaskType(type) {
+  maskType = type;
+  eyes.forEach(eye => { eye.visible = type !== 'dolce'; });
+  face.visible = type === 'viso';
+  dolceFace.visible = type === 'dolce';
+  document.querySelectorAll('[data-mask]').forEach(button =>
+    button.classList.toggle('active', button.dataset.mask === type));
+}
+document.querySelectorAll('[data-mask]').forEach(button =>
+  button.addEventListener('click', () => setMaskType(button.dataset.mask)));
+setMaskType('viso');
+
 // The six source presets are retained as the initial expression vocabulary.
 const presets = {
   felice:   { arc: true,  eyeScaleX: 1.0,  eyeScaleY: 1.0,  eyeRot: 0,       browY: 0.012, browRot: -0.12, mouth: 'smile', mouthScale: 1.0,  mouthY: -0.455 },
@@ -220,6 +294,11 @@ function updateFace(dt, time) {
   while (dRot < -Math.PI) dRot += Math.PI * 2;
   current.eyeRot += dRot * k;
 
+  if (maskType === 'dolce') {
+    dolceEyes.forEach(eye => eye.scale.set(
+      Math.max(0.6, Math.min(1.2, current.eyeScaleX)),
+      Math.max(0.35, Math.min(1.25, current.eyeScaleY)), 1));
+  }
   arcEyes.forEach(eye => {
     eye.visible = target.arc;
     eye.scale.set(current.eyeScaleX, current.eyeScaleY, 1);
