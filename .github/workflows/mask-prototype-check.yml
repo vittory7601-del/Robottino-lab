@@ -1,6 +1,9 @@
 name: Mask prototype check
 
 on:
+  push:
+    branches:
+      - 'ci/**'
   pull_request:
     paths:
       - "prototypes/maschera-espressioni/**"
