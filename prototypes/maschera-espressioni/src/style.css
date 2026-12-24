@@ -69,6 +69,8 @@ h2 { margin:0 0 4px; font-size:19px; font-weight:700; letter-spacing:-.02em; }
   *,*::before,*::after { transition:none!important; }
 }
 
+.lash-toggle { display:flex; align-items:center; gap:9px; margin-top:13px; color:#dcecff; font-size:13px; cursor:pointer; }
+.lash-toggle input { width:19px; height:19px; accent-color:#65dff4; }
 .dolce-options { margin-top:16px; padding-top:14px; border-top:1px solid rgba(151,203,255,.15); }
 .dolce-options[hidden] { display:none; }
 .option-label { display:block; margin:12px 0 8px; color:#a9c5e5; font-size:12px; font-weight:700; }

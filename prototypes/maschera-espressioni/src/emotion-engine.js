@@ -37,6 +37,7 @@ export const EMOTION_CATALOG = {
     label: 'Felice', family: 'gioia', kind: 'emotion',
     pose: {
       ...bothEyes({ open: 0.88, width: 1.02, height: 0.92, arc: 1 }),
+      eyelashes: { amount: 1, length: 1.08, curl: 0.55 },
       ...bothBrows({ lift: 0.32, innerTilt: 0.1, outerTilt: -0.05, curve: 0.55 }),
       mouth: { curve: 0.9, open: 0.08, width: 1.12, y: 0.05 },
       cheek: { blush: 0.55, size: 1.05 },
@@ -52,7 +53,7 @@ export const EMOTION_CATALOG = {
     label: 'Calmo', family: 'calma', kind: 'emotion',
     pose: {
       ...bothEyes({ open: 0.66, width: 0.98, height: 0.78 }),
-      eyelid: { heaviness: 0.32 },
+      eyelid: { heaviness: 0.32 }, eyelashes: { amount: 0.92, length: 1.04, curl: 0.4 },
       ...bothBrows({ lift: 0.05, curve: 0.3 }),
       mouth: { curve: 0.38, width: 0.82 },
       cheek: { blush: 0.18 },
@@ -98,6 +99,7 @@ export const EMOTION_CATALOG = {
   // --- Fase B: catalogo emozioni completo (pose distinte, non solo colore) ---
   gioia: emo('Gioia', 'gioia', {
     ...bothEyes({ open: 0.82, width: 1.05, height: 0.9, arc: 1 }),
+    eyelashes: { amount: 1.02, length: 1.1, curl: 0.58 },
     ...bothBrows({ lift: 0.45, curve: 0.65 }),
     mouth: { curve: 1, open: 0.52, width: 1.22, y: 0.08 },
     cheek: { blush: 0.8, size: 1.12 }, iris: { brightness: 1.25 },
@@ -113,7 +115,7 @@ export const EMOTION_CATALOG = {
   }, ['star', 'exclamation'], 'gentle-bounce', 260, 'snap', [3600, 7000]),
   tenerezza: emo('Tenerezza', 'affetto', {
     ...bothEyes({ open: 0.72, width: 1, height: 0.85, arc: 1, y: -0.03 }),
-    eyelid: { heaviness: 0.25 },
+    eyelid: { heaviness: 0.25 }, eyelashes: { amount: 1, length: 1.08, curl: 0.52 },
     ...bothBrows({ lift: 0.3, innerTilt: 0.35, curve: 0.5 }),
     mouth: { curve: 0.55, width: 0.85 },
     cheek: { blush: 0.9, size: 1.1 }, gaze: { x: 0, y: -0.15 },
@@ -121,6 +123,7 @@ export const EMOTION_CATALOG = {
   }, ['heart'], 'breathing', 650, 'gentle', [2000, 3800]),
   affetto: emo('Affetto', 'affetto', {
     ...bothEyes({ open: 0.62, width: 1.02, height: 0.8, arc: 1 }),
+    eyelashes: { amount: 1.04, length: 1.12, curl: 0.55 },
     ...bothBrows({ lift: 0.38, innerTilt: 0.3, curve: 0.6 }),
     mouth: { curve: 0.75, width: 1 },
     cheek: { blush: 1, size: 1.15 }, iris: { brightness: 1.2 },
@@ -246,7 +249,7 @@ export const EMOTION_CATALOG = {
   }, ['ellipsis'], 'slow-sway', 700, 'gentle', [1400, 2800]),
   sonnolenza: emo('Sonnolenza', 'stanchezza', {
     ...bothEyes({ open: 0.34, width: 0.96, height: 0.52, arc: 1, flip: 1 }),
-    eyelid: { heaviness: 1 },
+    eyelid: { heaviness: 1 }, eyelashes: { amount: 1.05, length: 1.12, curl: 0.25 },
     ...bothBrows({ lift: -0.05, curve: 0.15 }),
     mouth: { curve: 0.12, open: 0.3, width: 0.6, oShape: 1, y: -0.08 },
     gaze: { x: 0, y: -0.4 },
@@ -276,7 +279,7 @@ export const EMOTION_CATALOG = {
   }, ['sweat', 'heart'], 'slow-sway', 420, 'smooth', [1800, 3600]),
   timidezza: emo('Timidezza', 'imbarazzo', {
     ...bothEyes({ open: 0.82, width: 0.99, height: 0.9, y: -0.05 }),
-    eyelid: { heaviness: 0.3 },
+    eyelid: { heaviness: 0.3 }, eyelashes: { amount: 0.95, length: 1.05, curl: 0.45 },
     ...bothBrows({ lift: 0.45, innerTilt: 0.6, outerTilt: -0.25, curve: -0.05, gap: 1.08 }),
     mouth: { curve: 0.32, width: 0.72, asymmetry: 0.25 },
     cheek: { blush: 0.88, size: 1.12 }, gaze: { x: -0.35, y: -0.5 },

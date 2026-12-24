@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { createEmotionalIntent, resolveEmotionalIntent, EMOTION_CATALOG } from './emotion-engine.js';
 import {
   NEUTRAL_POSE, createTransition, sampleTransition, isTransitionDone,
-  blinkEnvelope, nextBlinkDelay, clampGaze, clamp, mouthRenderParams
+  blinkEnvelope, nextBlinkDelay, clampGaze, clamp, mouthRenderParams,
+  eyelashRenderParams
 } from './face-pose.js';
 import './style.css';
 
@@ -220,6 +221,29 @@ const arcPoints = (radius, from, to, steps = 24) => Array.from({ length: steps +
   return new THREE.Vector3(Math.cos(a) * radius, Math.sin(a) * radius, 0);
 });
 
+// Small eyelashes (Betty, 24 Dec 2026): short tapered tufts drawn for
+// Robottino, anchored at the outer upper lid. Each lash is a unit curve
+// along +x; the renderer mirrors, rotates and scales it per eye, so the
+// tuft follows blink/wink/heaviness and stays adherent to the lid.
+function makeLashes(count, radius, material, name) {
+  const group = new THREE.Group();
+  group.name = name;
+  const points = [
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0.028, 0.010, 0.002),
+    new THREE.Vector3(0.058, 0.014, 0.004)
+  ];
+  const geometry = taperedTube(points, radius, { taper: 0.12, radial: 6 });
+  for (let i = 0; i < count; i += 1) {
+    const lash = new THREE.Mesh(geometry, material);
+    lash.name = `${name}${i + 1}`;
+    lash.castShadow = false;
+    lash.userData.index = i;
+    group.add(lash);
+  }
+  return group;
+}
+
 // Original head frame: rounded shell with a front opening for the inset plate.
 const headShape = roundedRect(1.41, 1.01, 0.325);
 headShape.holes.push(roundedRectPath(1.38, 0.84, 0.30, 0, -0.07));
@@ -251,6 +275,11 @@ const eyes = [];
 const arcEyes = [];
 const dotEyes = [];
 const lowerLids = [];
+const eyeLashes = [];
+const lashMaterial = new THREE.MeshStandardMaterial({
+  color: srgb('#b9eaff'), emissive: srgb('#22d3ee'), emissiveIntensity: 0.85,
+  transparent: true, opacity: 0, roughness: 0.4
+});
 const eyeHighlightMat = new THREE.MeshStandardMaterial({
   color: srgb('#ffffff'), emissive: srgb('#ffffff'), emissiveIntensity: 0.85, roughness: 0.25
 });
@@ -275,6 +304,11 @@ const lowerLidMat = new THREE.MeshStandardMaterial({
   const lid = mesh(eye, taperedTube(arcPoints(0.105, Math.PI * 1.18, Math.PI * 1.82, 16), 0.0075),
     lowerLidMat.clone(), 'LowerLid', [0, 0.015, -0.004]);
   lid.castShadow = false;
+  const lashes = makeLashes(3, 0.0062, lashMaterial.clone(),
+    index === 0 ? 'LeftLashes' : 'RightLashes');
+  lashes.position.z = 0.014;
+  eye.add(lashes);
+  eyeLashes.push(lashes);
   arcEyes.push(arc);
   dotEyes.push(dot);
   lowerLids.push(lid);
@@ -368,6 +402,10 @@ const pupilMat = new THREE.MeshStandardMaterial({ color: srgb('#1a120b'), roughn
 const whiteMat = new THREE.MeshStandardMaterial({ color: srgb('#ffffff'), roughness: 0.35 });
 const sparkleMat = new THREE.MeshStandardMaterial({ color: srgb('#fff3b0'), emissive: srgb('#ffd93d'), emissiveIntensity: 0.9 });
 const dolceEyes = [];
+const dolceLashes = [];
+const dolceLashMat = new THREE.MeshStandardMaterial({
+  color: srgb('#241a16'), transparent: true, opacity: 0, roughness: 0.8
+});
 const dolceIrisParts = [];
 const dolcePupilParts = [];
 const dolceHighlightParts = [];
@@ -393,6 +431,13 @@ function addSparkle(parent, x, y, z, size) {
   addSparkle(eye, -0.055, -0.060, 0.146, 0.055);
   dolceFace.add(eye);
   dolceEyes.push(eye);
+});
+[-1, 1].forEach((side, index) => {
+  const lashes = makeLashes(4, 0.0075, dolceLashMat.clone(),
+    index === 0 ? 'DolceLeftLashes' : 'DolceRightLashes');
+  lashes.position.set(side * 0.30, -0.26, 0.158);
+  dolceFace.add(lashes);
+  dolceLashes.push(lashes);
 });
 const hairMat = new THREE.MeshStandardMaterial({ color: srgb('#241a16'), roughness: 0.85 });
 const dolceHair = new THREE.Group();
@@ -478,6 +523,8 @@ function setIrisColor(hex) {
 function setHairColor(hex) {
   hairColor = hex;
   hairMat.color.set(srgb(hex));
+  dolceLashes.forEach(group => group.children.forEach(lash =>
+    lash.material.color.set(srgb(hex))));
   const picker = document.querySelector('#hair-color');
   if (picker) picker.value = hex;
   document.querySelectorAll('[data-hair]').forEach(button =>
@@ -534,6 +581,14 @@ setShellColor(shellColor);
 setPlateColor(plateColor);
 
 let maskType = 'viso';
+let eyelashesEnabled = true;
+function setEyelashes(enabled) {
+  eyelashesEnabled = Boolean(enabled);
+  const toggle = document.querySelector('#eyelashes-toggle');
+  if (toggle) toggle.checked = eyelashesEnabled;
+}
+document.querySelector('#eyelashes-toggle')?.addEventListener('change', event =>
+  setEyelashes(event.target.checked));
 function setMaskType(type) {
   maskType = type;
   eyes.forEach(eye => { eye.visible = type !== 'dolce'; });
@@ -592,8 +647,10 @@ intensityInput?.addEventListener('input', event => {
 // Always-on layers: blink (interval per emotion), gaze lookAt, speaking.
 let nextBlinkAt = performance.now() + 1800;
 let blinkStartedAt = -1;
+let blinkHold = null;
 let winkSide = 0;
 let winkStartedAt = -1;
+let winkHold = null;
 const gazeTarget = { x: 0, y: 0 };
 const saccade = { x: 0, y: 0, tx: 0, ty: 0, nextAt: 0 };
 const gazeCurrent = { x: 0, y: 0 };
@@ -608,6 +665,26 @@ function wink(side = 1) {
 }
 
 const clock = new THREE.Clock();
+
+// Lay out one lash tuft: roots slide down the lid and tips droop as the
+// eye closes, so lashes are a hint when open and readable when closed.
+function layoutLashes(group, side, params, rootsOpen, rootsClosed, anglesOpen, anglesClosed) {
+  group.visible = params.visible;
+  if (!params.visible) return;
+  const c = params.closure;
+  group.children.forEach((lash, i) => {
+    const [ox, oy] = rootsOpen[i];
+    const [cx, cy] = rootsClosed[i];
+    lash.position.set(side * (ox + (cx - ox) * c), oy + (cy - oy) * c, 0);
+    const angle = anglesOpen[i] + (anglesClosed[i] - anglesOpen[i]) * c
+      + params.tipLift * 0.22;
+    lash.rotation.z = side * angle;
+    lash.scale.set(side * params.lengthScale,
+      params.thicknessScale, 1);
+    lash.material.opacity = params.opacity;
+  });
+}
+
 function applyPose(pose, time) {
   const now = performance.now();
   if (blinkStartedAt < 0 && now >= nextBlinkAt && !reducedMotion) blinkStartedAt = now;
@@ -619,6 +696,7 @@ function applyPose(pose, time) {
       nextBlinkAt = now + nextBlinkDelay(resolvedEmotion?.timing.blinkIntervalMs);
     } else blink = blinkEnvelope(phase);
   }
+  if (blinkHold !== null) blink = blinkHold;
   let winkL = 0, winkR = 0;
   if (winkStartedAt >= 0) {
     const phase = (now - winkStartedAt) / 320;
@@ -626,6 +704,7 @@ function applyPose(pose, time) {
     else if (winkSide < 0) winkL = blinkEnvelope(phase);
     else winkR = blinkEnvelope(phase);
   }
+  if (winkHold !== null) { if (winkHold.side < 0) winkL = winkHold.value; else winkR = winkHold.value; }
   gazeCurrent.x += (gazeTarget.x - gazeCurrent.x) * 0.12;
   gazeCurrent.y += (gazeTarget.y - gazeCurrent.y) * 0.12;
   // Micro-saccades: tiny gaze jumps with a soft return, off if reduced motion.
@@ -667,6 +746,23 @@ function applyPose(pose, time) {
     lid.material.opacity = 0.05 + pose.eyelid.heaviness * 0.38 + (1 - openness) * 0.10;
     lid.scale.set(ep.width, Math.max(0.35, ep.height * openness), 1);
     lid.visible = maskType !== 'classica';
+    // Eyelashes: closure combines blink/wink/heaviness with how closed
+    // the eye shape itself is (happy arcs count as closed eyes).
+    const lashClosure = clamp(Math.max(lidClosure[index],
+      1 - openness / 1.1, ep.arc > 0.5 ? 0.72 : 0), 0, 1);
+    const lashParams = eyelashRenderParams(pose.eyelashes, lashClosure,
+      maskType, eyelashesEnabled);
+    const arcBlend = clamp(ep.arc, 0, 1);
+    const dotRoots = [[0.052, 0.084], [0.070, 0.064], [0.080, 0.034]];
+    const arcRoots = [[0.082, 0.058], [0.116, 0.022], [0.138, -0.026]];
+    const rootsOpen = dotRoots.map(([x, y], i) => [
+      (x + (arcRoots[i][0] - x) * arcBlend) * ep.width,
+      0.02 + (y + (arcRoots[i][1] - y) * arcBlend - 0.02)
+        * clamp(openness, 0.25, 1.25)
+    ]);
+    const rootsClosed = rootsOpen.map(([x, y]) => [x * 1.04, Math.min(y, 0.030)]);
+    layoutLashes(eyeLashes[index], side, lashParams, rootsOpen, rootsClosed,
+      [0.70, 0.45, 0.18], [-0.22, -0.48, -0.74]);
   });
 
   const browPoses = [pose.browL, pose.browR];
@@ -726,6 +822,19 @@ function applyPose(pose, time) {
       eyeGroup.scale.set(clamp(ep.width, 0.6, 1.35),
         clamp(ep.height * openness, 0.12, 1.45), 1);
       eyeGroup.rotation.z = ep.tilt * (index === 0 ? -1 : 1);
+      const side = index === 0 ? -1 : 1;
+      const lashClosure = clamp(Math.max(lidClosure[index],
+        1 - openness / 1.15), 0, 1);
+      const lashParams = eyelashRenderParams(pose.eyelashes, lashClosure,
+        'dolce', eyelashesEnabled);
+      lashParams.lengthScale *= 1.18;
+      const lashGroup = dolceLashes[index];
+      lashGroup.position.set(eyeGroup.position.x, eyeGroup.position.y, 0.158);
+      lashGroup.rotation.z = eyeGroup.rotation.z;
+      layoutLashes(lashGroup, side, lashParams,
+        [[0.078, 0.148], [0.122, 0.128], [0.156, 0.088], [0.172, 0.038]],
+        [[0.082, 0.038], [0.126, 0.026], [0.160, 0.012], [0.174, -0.004]],
+        [0.85, 0.58, 0.32, 0.06], [-0.14, -0.40, -0.64, -0.88]);
     });
     dolceIrisParts.forEach(part => part.scale.set(
       0.122 * pose.iris.size, 0.132 * pose.iris.size, 0.030));
@@ -785,10 +894,20 @@ window.__robottinoLab = {
     retargetPose(0.35);
   },
   setMask: setMaskType,
+  setEyelashes,
   lookAt,
   wink,
+  blink() { blinkStartedAt = performance.now(); },
+  setWinkHold(side, value) {
+    winkHold = value === null || value === undefined ? null
+      : { side: side < 0 ? -1 : 1, value: clamp(Number(value) || 0, 0, 1) };
+  },
+  setBlinkHold(value) {
+    blinkHold = value === null || value === undefined
+      ? null : clamp(Number(value) || 0, 0, 1);
+  },
   getState: () => ({
-    baselineEmotion, heldAction, emotionIntensity, maskType,
+    baselineEmotion, heldAction, emotionIntensity, maskType, eyelashesEnabled,
     pose: displayedPose, resolved: resolvedEmotion
   })
 };

@@ -25,6 +25,10 @@ export const NEUTRAL_POSE = Object.freeze({
   pupil: { size: 1 },
   iris: { size: 1, brightness: 1 },
   eyelid: { blink: 0, winkL: 0, winkR: 0, heaviness: 0 },
+  // Small eyelashes (Betty, 24 Dec 2026): discreet when open, clearer
+  // when the eyelid closes. Amount/length/curl are clamped below so the
+  // lashes can never read as brows or as a second pair of eyes.
+  eyelashes: { amount: 0.78, length: 1, curl: 0.48 },
   browL: brow(),
   browR: brow(),
   mouth: { curve: 0.15, open: 0, width: 1, asymmetry: 0, y: 0, oShape: 0 },
@@ -49,6 +53,8 @@ export const POSE_RANGES = {
   'iris.size': [0.6, 1.4], 'iris.brightness': [0.4, 1.8],
   'eyelid.blink': [0, 1], 'eyelid.winkL': [0, 1],
   'eyelid.winkR': [0, 1], 'eyelid.heaviness': [0, 1],
+  'eyelashes.amount': [0, 1.15], 'eyelashes.length': [0.45, 1.25],
+  'eyelashes.curl': [-1, 1],
   'browL.lift': [-0.5, 1.2], 'browR.lift': [-0.5, 1.2],
   'browL.innerTilt': [-1, 1], 'browR.innerTilt': [-1, 1],
   'browL.outerTilt': [-1, 1], 'browR.outerTilt': [-1, 1],
@@ -193,6 +199,35 @@ export function blinkEnvelope(phase) {
 export function nextBlinkDelay(intervalMs = [2400, 4600], random = Math.random) {
   const [min, max] = intervalMs;
   return min + random() * Math.max(0, max - min);
+}
+
+/**
+ * Eyelash rendering parameters (Betty, 24 Dec 2026): small tapered
+ * tufts at the outer upper lid, discreet with open eyes and clearly
+ * readable when the eyes close (blink, wink, heaviness, happy arcs).
+ * Semplice/Classica has no lashes: its small close-set luminous eyes
+ * would get confused. Dolce is slightly more evident than Con viso.
+ * Closure is the effective eyelid closure 0..1 for one eye; the
+ * renderer supplies it per eye so wink/blink move the lashes too.
+ */
+export function eyelashRenderParams(eyelashes = {}, closure = 0, mode = 'viso', enabled = true) {
+  const amount = clamp(Number(eyelashes.amount) || 0, 0, 1.15);
+  const length = clamp(Number(eyelashes.length) || 1, 0.45, 1.25);
+  const curl = clamp(Number(eyelashes.curl) || 0, -1, 1);
+  const closed = clamp(Number(closure) || 0, 0, 1);
+  const modeFactor = mode === 'dolce' ? 1.08 : mode === 'viso' ? 0.82 : 0;
+  const strength = enabled ? amount * modeFactor : 0;
+  return {
+    visible: strength > 0.02,
+    closure: closed,
+    // Open: faint hint. Closed: the tuft becomes the readable detail.
+    opacity: clamp(strength * (0.30 + 0.70 * closed), 0, 0.95),
+    // Lashes unfold a little as the lid closes, never beyond the clamp.
+    lengthScale: clamp(length * (0.80 + 0.32 * closed), 0.35, 1.35),
+    // Curl lifts the tips when open and lets them droop when closed.
+    tipLift: clamp(curl * (0.75 - 0.95 * closed), -1, 1),
+    thicknessScale: clamp(0.8 + 0.35 * closed, 0.8, 1.15)
+  };
 }
 
 /** Clamp a lookAt target to the comfortable gaze range. */
