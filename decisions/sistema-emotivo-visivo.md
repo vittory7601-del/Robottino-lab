@@ -125,3 +125,29 @@ Betty ha dato NO alla bocca della prima evoluzione e scelto «A+B: sorrisetto so
 
 ## Ciglia piccole (richiesta di Betty, 24 dicembre 2026)
 Betty ha chiesto di provare piccole ciglia, soprattutto quando gli occhi sono chiusi. Canale `eyelashes` in `FacePose` (quantità, lunghezza, curvatura, con clamp) e `eyelashRenderParams()`: ciuffetti corti rastremati disegnati per Robottino agli angoli esterni della palpebra superiore, discreti a occhi aperti e leggibili a occhi chiusi (blink, wink, pesantezza, archi felici), seguendo palpebra, sguardo e testa. Con viso discrete, Dolce leggermente più evidenti e nel colore dei capelli, Semplice senza ciglia per non confondere gli occhi piccoli e ravvicinati. Interruttore «Ciglia piccole» in interfaccia, attivo di default. Mai sopracciglia né seconda coppia di occhi; sempre aderenti al volto e dentro la maschera.
+
+## Dolce sopracciglia/palpebre, occhi ciambella, naso triangolare (Betty, 24 dicembre 2026)
+Dopo il NO a bocca+ciglia Betty ha precisato: la maschera Dolce non aveva
+sopracciglia né palpebre animate; gli occhi di Con viso vanno provati a
+ciambella come Orbit; il naso va più piccolo e triangolare.
+- **Dolce**: sopracciglia piccole e sottili in marrone caldo, davanti alla
+  frangia per leggersi, animate dagli stessi canali sopracciglia del motore
+  ma più dolci (mai seconda coppia di occhi, distinte dalle ciglia).
+  Palpebre superiori e inferiori rosa con linea di bordo marrone, segmenti
+  che seguono il contorno dell'occhio e si animano con blink, wink,
+  pesantezza ed emozione (`dolceLidRenderParams()`): parcheggiate al bordo
+  a occhi aperti, si incontrano alla linea centrale a occhi chiusi;
+  l'occhio non viene più schiacciato in blocco.
+- **Con viso**: occhi a ciambella, due anelli luminosi regolari con foro
+  centrale scuro e piccola pupilla che segue lo sguardo nel foro
+  (`donutEyeRenderParams()`, canale `eyeRing` con clamp). Concetto come
+  Orbit, geometria disegnata per Robottino, nessuna copia. Blink/wink
+  schiacciano l'anello in linea chiusa, gli archi felici restano archi,
+  la sorpresa ingrandisce gli anelli. Semplice invariata con i suoi
+  piccoli occhi a punto; ciglia piccole restano, soprattutto a occhi chiusi.
+- **Naso**: piccolo triangolo morbido con angoli arrotondati e punta in
+  basso (`noseRenderParams()`, canale `nose.point`), chiaramente più
+  piccolo del vecchio ovale, in Con viso luminoso e in Dolce rosa più
+  piccolo ancora, sempre dentro la maschera. Semplice senza naso.
+Bocca A+B dentro la maschera, catalogo 31 emozioni, intensità, effetti
+manga e UI invariati.
