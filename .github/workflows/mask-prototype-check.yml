@@ -1,0 +1,47 @@
+name: Mask prototype check
+
+on:
+  pull_request:
+    paths:
+      - "prototypes/maschera-espressioni/**"
+      - ".github/workflows/mask-prototype-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-preview:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: prototypes/maschera-espressioni
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: prototypes/maschera-espressioni/package-lock.json
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build
+        run: npm run build
+      - name: Start preview server
+        run: |
+          npm run preview -- --host 127.0.0.1 > /tmp/robottino-preview.log 2>&1 &
+          echo $! > /tmp/robottino-preview.pid
+          for i in {1..30}; do
+            if curl --fail http://127.0.0.1:4173/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/robottino-preview.log
+          exit 1
+      - name: Upload built preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: robottino-mask-preview
+          path: prototypes/maschera-espressioni/dist/
+          if-no-files-found: error
