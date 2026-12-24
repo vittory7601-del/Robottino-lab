@@ -1,0 +1,26 @@
+name: Verifica prototipo maschera
+on:
+  push:
+    branches:
+      - feature/maschera-rifatta
+    paths:
+      - "prototypes/maschera-espressioni/**"
+      - ".github/workflows/check-mask-preview.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Installa dipendenze e crea la build
+        working-directory: prototypes/maschera-espressioni
+        run: |
+          npm install
+          npm run build
