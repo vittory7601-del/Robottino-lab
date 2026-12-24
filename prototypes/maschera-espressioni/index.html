@@ -13,7 +13,7 @@
       <div>
         <p class="eyebrow">ROBOTTINO LAB</p>
         <h1>Maschera 3D</h1>
-        <p class="subtitle">Ricostruzione delle tre modalità originali</p>
+        <p class="subtitle">Motore emotivo: volto, effetti manga e intensità</p>
       </div>
       <span class="status">PROTOTIPO</span>
     </header>
@@ -85,17 +85,10 @@
 
     <section class="controls" aria-labelledby="expression-heading">
       <div class="section-heading">
-        <div><h2 id="expression-heading">Espressioni</h2><p>Le espressioni si applicano alla modalità selezionata.</p></div>
+        <div><h2 id="expression-heading">Espressioni</h2><p>Emozioni raggruppate per famiglia; Ascolta e Parla sono azioni sopra l'emozione.</p></div>
         <span id="current-expression" aria-live="polite">Felice</span>
       </div>
-      <div class="expression-grid">
-        <button type="button" class="active" data-expression="felice">😊 Felice</button>
-        <button type="button" data-expression="calmo">😌 Calmo</button>
-        <button type="button" data-expression="sorpreso">😮 Sorpreso</button>
-        <button type="button" data-expression="triste">😟 Triste</button>
-        <button type="button" data-expression="ascolta">👂 Ascolta</button>
-        <button type="button" data-expression="parla">💬 Parla</button>
-      </div>
+      <div id="expression-groups" class="expression-groups"></div>
     </section>
     <section class="controls" aria-labelledby="intensity-heading">
       <div class="section-heading">
@@ -106,7 +99,7 @@
       <div class="intensity-scale"><span>Delicata</span><span>Intensa</span></div>
       <p id="effect-description" class="effect-description" aria-live="polite">Effetti visivi: scintille</p>
     </section>
-    <p id="prototype-note">Versione di lavoro: motore emotivo in sviluppo. Non modifica Robottino Adult.</p>
+    <p id="prototype-note">Prima evoluzione del motore emotivo: posa facciale parametrica, livelli e effetti manga. Non modifica Robottino Adult.</p>
   </main>
   <script type="module" src="./src/main.js"></script>
 </body>
