@@ -43,7 +43,7 @@ Three.js è una dipendenza locale del progetto (versione 0.147.0); non viene car
 
 - Seleziona una delle sei espressioni originali.
 - Trascina sulla maschera per ruotarla.
-- Usa rotellina o gesto di pinch per avvicinare/allontanare.
+- Usa la rotellina per avvicinare/allontanare.
 
 ## Espressioni
 
