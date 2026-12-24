@@ -133,11 +133,14 @@ ciambella come Orbit; il naso va più piccolo e triangolare.
 - **Dolce**: sopracciglia piccole e sottili in marrone caldo, davanti alla
   frangia per leggersi, animate dagli stessi canali sopracciglia del motore
   ma più dolci (mai seconda coppia di occhi, distinte dalle ciglia).
-  Palpebre superiori e inferiori rosa con linea di bordo marrone, segmenti
-  che seguono il contorno dell'occhio e si animano con blink, wink,
-  pesantezza ed emozione (`dolceLidRenderParams()`): parcheggiate al bordo
-  a occhi aperti, si incontrano alla linea centrale a occhi chiusi;
-  l'occhio non viene più schiacciato in blocco.
+  Palpebre: Betty ha giudicato orribili le calotte rosa sopra/sotto e
+  scelto la variante B «piega anime sottile» con palpebra solo sopra:
+  piega sottile rosa chiarissimo con doppia piega leggera e linea ciglia
+  curva, niente calotta sotto; a occhi aperti piega delicata, blink e
+  Sonnolenza chiudono puliti scendendo, e chiudendosi la parte bassa
+  dell'occhio si schiaccia leggermente verso l'alto incontro alla
+  palpebra (`dolceLidRenderParams()`: `upperCoverage` clampata,
+  `lowerCoverage` 0, `lowerSquash` leggero clampato, `foldOpacity`).
 - **Con viso**: occhi a ciambella, due anelli luminosi regolari con foro
   centrale scuro e piccola pupilla che segue lo sguardo nel foro
   (`donutEyeRenderParams()`, canale `eyeRing` con clamp). Concetto come
