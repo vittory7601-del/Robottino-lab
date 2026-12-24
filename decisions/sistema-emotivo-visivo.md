@@ -119,3 +119,6 @@ licenze MIT/Apache-2.0 note nel passaggio di consegne).
 Fase C libreria manga completa e vignette; UI per emozioni miste (Fase E);
 palpebre/iridi morfologiche se la prova telefono lo richiede; contratto IA
 Fase F; confronto visivo diretto con la maschera originale.
+
+## Bocca A+B e occhi (scelta di Betty, 24 dicembre 2026)
+Betty ha dato NO alla bocca della prima evoluzione e scelto «A+B: sorrisetto sottile, D morbida solo per aperture forti». In Con viso la base è un piccolo arco luminoso sottile, subordinato agli occhi; la D morbida con interno scuro, contorno sottile e linguetta rosa compare solo per aperture forti (passaggio continuo guidato da `open`, D in dissolvenza tra 0,38 e 0,62, mai per frown o forma O; la O resta anello a contorno con interno scuro). Vincolo assoluto di Betty: la bocca deve stare sempre interamente dentro la maschera/placca facciale, con margine interno verificato da `mouthInsideMask()` nei test per tutto il catalogo a intensità 100 e apertura massima. Dolce conserva Cuoricino/Sorrisetto/Batino, solo più sottili e alti; Semplice senza bocca. Occhi migliorati senza stravolgerli: arco più sottile con estremità rastremate, riflesso, accenno palpebra inferiore, micro-saccadi, blink non totale in Dolce; sopracciglia mai una seconda coppia di occhi.
