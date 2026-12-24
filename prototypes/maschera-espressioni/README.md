@@ -31,7 +31,13 @@ Prima evoluzione del motore emotivo (24 dicembre 2026):
   puntini di pensiero) come SVG parametrici accanto al volto, massimo due;
 - pulsanti emozioni raggruppati per famiglia, raggiungibili su mobile
   senza coprire la maschera;
-- sinonimi dichiarati per la futura IA, nomi canonici in UI.
+- sinonimi dichiarati per la futura IA, nomi canonici in UI;
+- bocca A+B scelta da Betty (24 dicembre 2026): sorrisetto sottile come
+  base in Con viso, D morbida con interno scuro e linguetta rosa solo
+  per aperture forti, passaggio continuo; bocca sempre interamente
+  dentro la maschera, con margine verificato nei test; occhi con arco
+  rastremato più sottile, riflesso, palpebra inferiore accennata e
+  micro-saccadi.
 
 Dettagli, livelli/priorità, regole di miscela e limiti:
 `../../decisions/sistema-emotivo-visivo.md`.
