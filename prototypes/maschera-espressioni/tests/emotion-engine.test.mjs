@@ -10,7 +10,7 @@ import {
   blendPoses, createTransition, sampleTransition, blinkEnvelope, clampGaze,
   mouthRenderParams, MOUTH_D_START, MOUTH_D_FULL, mouthInsideMask, mouthExtents, MASK_PLATE_BOUNDS,
   eyelashRenderParams, donutEyeRenderParams, dolceLidRenderParams,
-  noseRenderParams
+  noseRenderParams, simpleEyeRenderParams, dampFactor
 } from '../src/face-pose.js';
 
 const FASE_B = ['gioia', 'entusiasmo', 'tenerezza', 'affetto', 'tristezza',
@@ -262,15 +262,15 @@ test('occhi ciambella Con viso: anello con foro, blink chiude, sorpresa ingrandi
   assert.ok(params.scaleX <= 1.65 && params.tubeScale <= 1.45 && params.holeScale <= 1.3);
 });
 
-test('palpebra Dolce solo sopra, piega anime sottile B, basso occhio schiaccia leggermente', () => {
+test('palpebra Dolce Monster: fattori smorzati, solo sopra delicata, basso schiaccia leggermente', () => {
   const open = dolceLidRenderParams(0, 0);
-  assert.ok(open.upperCoverage >= 0.10 && open.upperCoverage <= 0.20,
+  assert.ok(open.upperCoverage >= 0.04 && open.upperCoverage <= 0.14,
     'aperte: piega delicata, non calotta');
   assert.equal(open.lowerCoverage, 0, 'niente palpebra inferiore');
   assert.equal(open.lowerSquash, 0, 'aperte: basso occhio non schiacciato');
-  assert.ok(open.foldOpacity > 0.4 && open.foldOpacity <= 0.6, 'doppia piega anime leggibile da aperte');
+  assert.ok(open.foldOpacity > 0.25 && open.foldOpacity <= 0.42, 'piega anime sottile delicata da aperte');
   const blink = dolceLidRenderParams(1, 0);
-  assert.ok(blink.upperCoverage > 0.65 && blink.upperCoverage <= 0.78,
+  assert.ok(blink.upperCoverage > 0.65 && blink.upperCoverage <= 0.84,
     'blink: palpebra superiore chiude pulita, mai ovale rosa pieno');
   assert.equal(blink.lowerCoverage, 0, 'blink: niente calotta sotto');
   assert.ok(blink.lowerSquash > 0.1 && blink.lowerSquash <= 0.16,
@@ -285,13 +285,24 @@ test('palpebra Dolce solo sopra, piega anime sottile B, basso occhio schiaccia l
   assert.ok(half.lowerSquash > open.lowerSquash
     && half.lowerSquash < blink.lowerSquash, 'schiacciamento proporzionale');
   const extreme = dolceLidRenderParams(9, 9);
-  assert.ok(extreme.upperCoverage <= 0.78 && extreme.lowerSquash <= 0.16
+  assert.ok(extreme.upperCoverage <= 0.84 && extreme.lowerSquash <= 0.16
     && extreme.lowerCoverage === 0, 'clamp estremi');
   // Dolce brows use the shared brow channels, clamped thin and short.
   const angry = makePose(EMOTION_CATALOG.rabbia.pose);
   assert.ok(angry.browL.thickness <= 0.35 && angry.browL.length <= 1.15);
   assert.ok(angry.browL.innerTilt !== NEUTRAL_POSE.browL.innerTilt,
     'sopracciglia Dolce si animano con le emozioni');
+  // Monster-style damped coverage factors (Betty, Adafruit spunto).
+  assert.equal(open.upperFactor, 0);
+  assert.equal(blink.upperFactor, 1);
+  assert.ok(blink.lowerFactor > 0 && blink.lowerFactor <= 0.35,
+    'fattore sotto solo interno, mai calotta');
+  assert.equal(blink.lowerCoverage, 0, 'nessuna copertura visibile sotto');
+  let factor = 0;
+  for (let i = 0; i < 30; i += 1) factor = dampFactor(factor, 1, 0.30);
+  assert.ok(factor > 0.99 && factor <= 1, 'smorzamento converge fluido');
+  assert.ok(dampFactor(0, 1, 0.30) < 0.5, 'niente scatto immediato');
+  assert.equal(dampFactor(9, -9), dampFactor(1, 0));
 });
 
 test('naso piccolo triangolare: più piccolo del vecchio ovale, dentro la maschera', () => {
@@ -307,4 +318,49 @@ test('naso piccolo triangolare: più piccolo del vecchio ovale, dentro la masche
   const big = noseRenderParams(extreme.nose);
   assert.ok(big.halfWidth < 0.04 && big.topY - big.tipY < 0.08,
     'anche al massimo resta piccolo e dentro la maschera');
+});
+
+test('occhi Semplice RoboEyes: tagli palpebra, emozioni, blink, clamp', () => {
+  const params = (name, closure = 0, side = 'L') => {
+    const pose = makePose(EMOTION_CATALOG[name].pose);
+    return simpleEyeRenderParams(pose[`eye${side}`], pose[`brow${side}`],
+      pose[`simpleEye${side}`], closure, pose.eyelid.heaviness);
+  };
+  const neutro = params('neutro');
+  assert.ok(neutro.top < 0.1 && neutro.bottom < 0.1, 'neutro: occhi aperti puliti');
+  assert.ok(neutro.radius >= 0.3 && neutro.radius < 0.8, 'neutro: rettangolo arrotondato');
+  const felice = params('felice');
+  assert.ok(felice.bottom > neutro.bottom + 0.25 && felice.curve > 0.7,
+    'felice: taglio basso curvo, mezzaluna');
+  const rabbia = params('rabbia');
+  assert.ok(rabbia.topTilt > 0.7 && rabbia.top > neutro.top,
+    'rabbia: taglio superiore diagonale, interno basso');
+  const triste = params('triste');
+  assert.ok(triste.topTilt < -0.7, 'triste: diagonale opposta, interno alto');
+  const sonno = params('sonnolenza');
+  assert.ok(sonno.top > 0.28 && Math.abs(sonno.topTilt) < 0.45,
+    'sonnolenza: taglio orizzontale pesante');
+  const sorpresa = params('sorpresa');
+  assert.ok(sorpresa.radius > 0.9 && sorpresa.scaleY > neutro.scaleY,
+    'sorpresa: più grandi e rotondi');
+  const curiositaL = params('curiosita', 0, 'L');
+  const curiositaR = params('curiosita', 0, 'R');
+  assert.ok(curiositaR.top > curiositaL.top + 0.15, 'curiosità: asimmetria leggera');
+  const blink = params('neutro', 1);
+  assert.ok(blink.closedLine && blink.scaleY < neutro.scaleY * 0.25,
+    'blink: tagli si incontrano, linea chiusa');
+  const winkL = params('neutro', 1, 'L');
+  const winkR = params('neutro', 0, 'R');
+  assert.ok(winkL.closedLine && !winkR.closedLine, 'wink: un occhio solo');
+  const extreme = clampPose({ simpleEyeL: { top: 9, topTilt: 9, radius: 9 } });
+  assert.equal(extreme.simpleEyeL.top, 0.92);
+  assert.equal(extreme.simpleEyeL.topTilt, 1);
+  assert.equal(extreme.simpleEyeL.radius, 1);
+  const extremeParams = simpleEyeRenderParams({ open: 9, width: 9, height: 9 },
+    { innerTilt: -9, lift: -9 }, extreme.simpleEyeL, 9, 9);
+  assert.ok(extremeParams.top <= 0.96 && extremeParams.bottom <= 0.96
+    && extremeParams.scaleY <= 1.75, 'clamp estremi render');
+  // Intensity/blend keep working on the new channel.
+  const half = applyIntensity(makePose(EMOTION_CATALOG.rabbia.pose), 0.5);
+  assert.ok(half.simpleEyeL.topTilt > 0 && half.simpleEyeL.topTilt < 0.88);
 });
