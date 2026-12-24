@@ -1,61 +1,53 @@
 # Robottino Lab
 
-Laboratorio indipendente per studiare, valutare e prototipare componenti open source da integrare eventualmente in Robottino Adult.
+**Robottino Lab è un nuovo progetto autonomo.** Non è soltanto un laboratorio di componenti da trasferire in Robottino Adult: avrà una propria architettura, un proprio assistente, un proprio avatar e un proprio percorso di sviluppo.
 
-## Obiettivo
+## Visione
 
-Esaminare progetti esterni, in particolare Orbit, e sperimentare singoli componenti senza compromettere il progetto Robottino Adult.
+Realizzare un assistente personale con un corpo digitale e, se possibile, fisico: conversazione naturale, voce, memoria, personalità, percezione dell'ambiente e capacità di agire con autorizzazioni configurabili.
 
-Il laboratorio serve a capire, con prove piccole e verificabili:
-- cosa fa ogni componente;
-- quali requisiti hardware e software richiede;
-- quanto è difficile adattarlo;
-- se funziona offline e quali dati tratta;
-- se comporta costi, servizi esterni o API;
-- se aggiunge qualcosa che Robottino Adult non possiede già.
+Il progetto potrà combinare:
+- modelli AI cloud, inclusi Gemini e relative API;
+- modelli AI locali, quando utili per privacy, continuità o riduzione dei costi;
+- servizi vocali e multimodali locali o cloud;
+- avatar 3D e animazioni;
+- componenti hardware, sensori e movimento fisico ispirati anche a Orbit;
+- componenti e idee selezionate da Robottino Adult, senza dipendere dalla sua architettura.
 
-## Regole inderogabili
+## Principi di progettazione
 
-1. Robottino Lab resta separato da Robottino Adult.
-2. Nessun servizio a pagamento, API key o costo ricorrente.
-3. Priorità a soluzioni locali/offline e alla tutela dei dati.
-4. Non copiare interi progetti alla cieca: valutare e provare un componente alla volta.
-5. Non sostituire l'avatar 3D di Robottino Adult con interfacce 2D senza una decisione esplicita.
-6. Non modificare direttamente il branch main per il lavoro ordinario: usare branch e, quando opportuno, pull request.
-7. Nessuna modifica o fusione in Robottino Adult senza autorizzazione esplicita di Betty.
-8. Non cancellare o sovrascrivere lavoro esistente.
-9. Non dichiarare test, build o verifiche hardware se non sono stati realmente eseguiti.
+1. **Autonomia progettuale:** Robottino Lab non è una modifica di Robottino Adult e non deve limitarne lo sviluppo.
+2. **Architettura ibrida:** locale e cloud sono entrambi ammessi. Ogni servizio va valutato per qualità, latenza, privacy, affidabilità e costo.
+3. **Gemini e API cloud ammessi:** si possono integrare API key e servizi a pagamento, ma costi, quote, condizioni e modalità di fatturazione devono essere espliciti prima dell'attivazione.
+4. **Controllo dei dati:** indicare chiaramente quali dati escono dal dispositivo, verso quale fornitore e per quale funzione. Prevedere consenso e impostazioni per disattivare i servizi cloud.
+5. **Memoria trasparente:** distinguere memoria locale, dati inviati al cloud e cronologia del fornitore; l'utente deve poter consultare e gestire i dati conservati localmente.
+6. **Autonomia controllata:** le azioni con effetti esterni o sensibili richiedono autorizzazioni coerenti con il livello di autonomia scelto.
+7. **Corpo e identità:** mantenere libertà di scelta tra avatar 3D, dispositivo fisico o configurazione ibrida. Orbit è un riferimento, non un vincolo.
+8. **Sviluppo verificabile:** non dichiarare test, build o verifiche hardware se non sono stati realmente eseguiti.
+9. **Sicurezza del codice:** usare branch e pull request; non cancellare o sovrascrivere lavoro esistente.
+10. **Separazione dei repository:** nessuna modifica o fusione in Robottino Adult senza autorizzazione esplicita di Betty.
 
 ## Aree di lavoro
 
-- research/orbit/: analisi del progetto Orbit e dei suoi componenti.
-- prototypes/: esperimenti isolati e dimostrazioni tecniche.
-- integration-notes/: note su compatibilità e possibili integrazioni.
-- decisions/: decisioni approvate e motivazioni.
+- `research/orbit/`: studio di Orbit e dei suoi componenti.
+- `research/ai-cloud-local/`: confronto tra Gemini, API cloud e modelli locali.
+- `prototypes/`: esperimenti isolati.
+- `integration-notes/`: valutazioni di componenti e possibili riusi.
+- `decisions/`: decisioni architetturali e motivazioni.
 
-Le cartelle verranno create nel branch di lavoro iniziale.
+## Ruolo dei progetti di riferimento
 
-## Primo ambito di studio: Orbit
-
-Valutare separatamente:
-- espressività del volto e animazioni degli occhi;
-- direzione dello sguardo;
-- movimento della testa e relativo hardware;
-- wake word e attivazione vocale offline;
-- riconoscimento delle persone;
-- comportamenti autonomi e relativi permessi.
-
-Per ogni elemento documentare funzione, dipendenze, difficoltà, costi, privacy, funzionamento offline e utilità rispetto alle funzioni già presenti in Robottino Adult.
+- **Orbit:** riferimento per corpo fisico, occhi, espressioni, wake word, tracking e collegamento BLE/ESP32.
+- **Robottino Adult:** riferimento per avatar 3D, interazione, memoria e componenti già sviluppati.
+- **Robottino Lab:** progetto nuovo, libero di scegliere stack, servizi, hardware e architettura.
 
 ## Metodo
 
-1. Analizzare il codice e la documentazione disponibili.
-2. Scrivere una scheda tecnica con limiti e dipendenze.
-3. Realizzare un prototipo isolato, se utile.
-4. Verificare concretamente ciò che è possibile testare.
-5. Proporre un'integrazione solo quando esiste una motivazione tecnica chiara.
-6. Richiedere autorizzazione prima di trasferire modifiche in Robottino Adult.
+1. Definire le funzioni desiderate e i requisiti.
+2. Confrontare alternative locali e cloud, indicando costi e trattamento dei dati.
+3. Scegliere una prima architettura minima.
+4. Costruire prototipi indipendenti e verificabili.
+5. Testare su dispositivi reali prima di dichiarare una funzione pronta.
+6. Integrare solo ciò che supera le verifiche.
 
----
-
-**Stato:** laboratorio creato; analisi e prototipi non ancora avviati.
+**Stato:** repository inizializzato; visione aggiornata. Analisi e prototipi sono in corso di pianificazione.
