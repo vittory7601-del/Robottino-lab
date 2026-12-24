@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#102b55" />
+    <title>Robottino — prototipo maschera</title>
+  </head>
+  <body>
+    <main class="app">
+      <header class="topbar">
+        <div>
+          <p class="eyebrow">ROBOTtINO LAB · PROTOTIPO 01</p>
+          <h1>La maschera originale</h1>
+          <p class="subtitle">Geometria “Con viso” recuperata da Robottino Adult</p>
+        </div>
+        <span class="status">ANTEPRIMA 3D</span>
+      </header>
+      <section class="stage" aria-label="Anteprima tridimensionale della maschera">
+        <div id="viewport"></div>
+        <div class="stage-note">Trascina per ruotare · Pinza o rotellina per avvicinare</div>
+      </section>
+      <section class="controls">
+        <div class="section-heading">
+          <div><h2>Espressioni originali</h2><p>Le forme cambiano con transizioni morbide.</p></div>
+          <span id="current-expression">Felice</span>
+        </div>
+        <div class="expression-grid" id="expression-controls">
+          <button class="active" data-expression="felice">😊 Felice</button>
+          <button data-expression="calmo">😌 Calmo</button>
+          <button data-expression="sorpreso">😮 Sorpreso</button>
+          <button data-expression="triste">😟 Triste</button>
+          <button data-expression="ascolta">👂 Ascolta</button>
+          <button data-expression="parla">💬 Parla</button>
+        </div>
+      </section>
+      <footer>Prototipo isolato · nessuna modifica a Robottino Adult</footer>
+    </main>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
