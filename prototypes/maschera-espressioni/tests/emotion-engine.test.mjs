@@ -262,18 +262,31 @@ test('occhi ciambella Con viso: anello con foro, blink chiude, sorpresa ingrandi
   assert.ok(params.scaleX <= 1.65 && params.tubeScale <= 1.45 && params.holeScale <= 1.3);
 });
 
-test('palpebre Dolce animate: blink, pesantezza ed emozioni chiudono le palpebre', () => {
+test('palpebra Dolce solo sopra, piega anime sottile B, basso occhio schiaccia leggermente', () => {
   const open = dolceLidRenderParams(0, 0);
-  assert.ok(open.upperCoverage <= 0.12 && open.lowerCoverage <= 0.1, 'aperte: palpebre al bordo');
+  assert.ok(open.upperCoverage >= 0.10 && open.upperCoverage <= 0.20,
+    'aperte: piega delicata, non calotta');
+  assert.equal(open.lowerCoverage, 0, 'niente palpebra inferiore');
+  assert.equal(open.lowerSquash, 0, 'aperte: basso occhio non schiacciato');
+  assert.ok(open.foldOpacity > 0.4 && open.foldOpacity <= 0.6, 'doppia piega anime leggibile da aperte');
   const blink = dolceLidRenderParams(1, 0);
-  assert.ok(blink.upperCoverage > 0.95, 'blink: palpebra superiore copre');
-  assert.ok(blink.lowerCoverage > 0.6, 'blink: palpebra inferiore sale');
+  assert.ok(blink.upperCoverage > 0.65 && blink.upperCoverage <= 0.78,
+    'blink: palpebra superiore chiude pulita, mai ovale rosa pieno');
+  assert.equal(blink.lowerCoverage, 0, 'blink: niente calotta sotto');
+  assert.ok(blink.lowerSquash > 0.1 && blink.lowerSquash <= 0.16,
+    'chiudendo il basso occhio schiaccia leggermente, clampato');
   assert.ok(blink.irisDim < open.irisDim);
   const sleepy = dolceLidRenderParams(0, 1);
-  assert.ok(sleepy.upperCoverage > 0.7, 'pesantezza Sonnolenza abbassa le palpebre');
+  assert.ok(sleepy.upperCoverage > 0.5, 'pesantezza Sonnolenza abbassa la palpebra');
+  assert.ok(sleepy.lowerSquash > 0 && sleepy.lowerSquash < blink.lowerSquash);
   const half = dolceLidRenderParams(0.5, 0);
   assert.ok(half.upperCoverage > open.upperCoverage
     && half.upperCoverage < blink.upperCoverage, 'passaggio continuo');
+  assert.ok(half.lowerSquash > open.lowerSquash
+    && half.lowerSquash < blink.lowerSquash, 'schiacciamento proporzionale');
+  const extreme = dolceLidRenderParams(9, 9);
+  assert.ok(extreme.upperCoverage <= 0.78 && extreme.lowerSquash <= 0.16
+    && extreme.lowerCoverage === 0, 'clamp estremi');
   // Dolce brows use the shared brow channels, clamped thin and short.
   const angry = makePose(EMOTION_CATALOG.rabbia.pose);
   assert.ok(angry.browL.thickness <= 0.35 && angry.browL.length <= 1.15);
