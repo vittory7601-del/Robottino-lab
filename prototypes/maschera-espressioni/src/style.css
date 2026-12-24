@@ -25,3 +25,9 @@ h2{font:600 19px 'Space Grotesk',sans-serif;margin:0 0 4px}
 footer{text-align:center;color:#6f91b8;font-size:11px;padding:15px 0 0}
 @media(max-width:650px){.app{padding:18px 13px 14px}.topbar{margin-bottom:13px}.stage{height:48vh;min-height:290px;border-radius:19px}.controls{padding:15px 12px}.expression-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.expression-grid button{padding:12px 6px;font-size:13px}.subtitle{font-size:12px}.status{font-size:9px;padding:6px 8px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important}}
+
+.mask-controls{margin-top:14px}
+.mask-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.mask-grid button{border:1px solid rgba(144,189,233,.28);border-radius:13px;padding:13px 8px;color:#dcecff;background:#17365d;cursor:pointer}
+.mask-grid button.active{background:#17617f;border-color:#65dff4;color:#fff;box-shadow:0 0 0 1px rgba(101,223,244,.18) inset}
+@media(max-width:420px){.mask-grid{gap:6px}.mask-grid button{font-size:12px;padding:12px 4px}}
