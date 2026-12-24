@@ -151,10 +151,22 @@ const dotEyes = [];
 const face = new THREE.Group();
 face.name = 'FaceFeatures';
 const brows = [];
+const browMaterial = new THREE.MeshStandardMaterial({
+  color: srgb('#b9eaff'), emissive: srgb('#397fa8'),
+  emissiveIntensity: 0.28, metalness: 0, roughness: 0.48
+});
 [-1, 1].forEach(side => {
-  const brow = mesh(face, new THREE.TorusGeometry(0.13, 0.028, 10, 28, Math.PI),
-    glow, side < 0 ? 'LeftBrow' : 'RightBrow',
-    [side * 0.30, -0.115, 0.3749], [1, 0.55, 1]);
+  // Short, tapered-looking slanted strokes: deliberately unlike the rounded eye arcs.
+  const points = [
+    new THREE.Vector3(-side * 0.095, -0.018, 0),
+    new THREE.Vector3(-side * 0.025, 0.012, 0),
+    new THREE.Vector3(side * 0.085, 0.050, 0)
+  ];
+  const curve = new THREE.CatmullRomCurve3(points);
+  const geometry = new THREE.TubeGeometry(curve, 18, 0.012, 6, false);
+  const brow = mesh(face, geometry, browMaterial,
+    side < 0 ? 'LeftBrow' : 'RightBrow',
+    [side * 0.30, -0.115, 0.3749]);
   brow.rotation.z = side * -0.12;
   brow.userData.side = side;
   brows.push(brow);
