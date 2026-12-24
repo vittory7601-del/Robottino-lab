@@ -1,0 +1,160 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  EMOTION_CATALOG, EFFECT_CATALOG, MAX_EFFECTS,
+  createEmotionalIntent, resolveEmotionalIntent, resolveEmotionalState,
+  resolveEmotionName, EMOTION_SYNONYMS
+} from '../src/emotion-engine.js';
+import {
+  NEUTRAL_POSE, makePose, clampPose, applyIntensity, interpolatePose,
+  blendPoses, createTransition, sampleTransition, blinkEnvelope, clampGaze
+} from '../src/face-pose.js';
+
+const FASE_B = ['gioia', 'entusiasmo', 'tenerezza', 'affetto', 'tristezza',
+  'delusione', 'rabbia', 'frustrazione', 'paura', 'preoccupazione', 'sorpresa',
+  'meraviglia', 'curiosita', 'interesse', 'confusione', 'dubbio',
+  'concentrazione', 'pensiero', 'noia', 'sonnolenza', 'orgoglio',
+  'soddisfazione', 'imbarazzo', 'timidezza'];
+
+test('catalogo completo: neutro + 6 esistenti + 24 emozioni Fase B con tempi', () => {
+  assert.equal(Object.keys(EMOTION_CATALOG).length, 31);
+  for (const name of ['neutro', 'felice', 'calmo', 'sorpreso', 'triste',
+    'ascolta', 'parla', ...FASE_B]) assert.ok(EMOTION_CATALOG[name], name);
+  for (const entry of Object.values(EMOTION_CATALOG)) {
+    assert.ok(entry.timing.transitionMs > 0);
+    assert.ok(entry.timing.blinkIntervalMs[0] < entry.timing.blinkIntervalMs[1]);
+    assert.ok(entry.pose && typeof entry.pose === 'object');
+  }
+  assert.equal(EMOTION_CATALOG.ascolta.kind, 'action');
+  assert.equal(EMOTION_CATALOG.parla.kind, 'action');
+});
+
+test('intensità 0/50/100 interpola neutro -> posa su tutti i canali', () => {
+  const full = makePose(EMOTION_CATALOG.felice.pose);
+  assert.deepEqual(applyIntensity(full, 0), clampPose(NEUTRAL_POSE));
+  const half = applyIntensity(full, 0.5);
+  assert.ok(Math.abs(half.mouth.curve - (NEUTRAL_POSE.mouth.curve + full.mouth.curve) / 2) < 1e-9);
+  assert.ok(half.cheek.blush > 0 && half.cheek.blush < full.cheek.blush);
+  assert.deepEqual(applyIntensity(full, 1), full);
+  const resolved0 = resolveEmotionalIntent(createEmotionalIntent('felice', 0));
+  assert.equal(resolved0.effectDescriptors.length, 0);
+  const resolved100 = resolveEmotionalIntent(createEmotionalIntent('felice', 1));
+  assert.equal(resolved100.effectDescriptors.length, MAX_EFFECTS);
+  assert.ok(resolved100.effectDescriptors[0].size > resolveEmotionalIntent(createEmotionalIntent('felice', 0.4)).effectDescriptors[0].size);
+});
+
+test('clamp: valori fuori range e sopracciglia anti-confusione', () => {
+  const pose = clampPose(makePose({
+    eyeL: { open: 99, width: -3 },
+    browL: { thickness: 2, length: 5, gap: 0 },
+    mouth: { curve: 7 }, gaze: { x: 9, y: -9 }
+  }));
+  assert.equal(pose.eyeL.open, 1.5);
+  assert.equal(pose.eyeL.width, 0.55);
+  assert.ok(pose.browL.thickness <= 0.35, 'sopracciglio mai spesso come un occhio');
+  assert.ok(pose.browL.length <= 1.15);
+  assert.ok(pose.browL.gap >= 0.7, 'distanza minima dall occhio');
+  assert.equal(pose.mouth.curve, 1);
+  assert.deepEqual(clampGaze(9, -9), { x: 1, y: -1 });
+  assert.equal(clampPose({ eyeL: { open: Number.NaN } }).eyeL.open, 1.5 - 0.5);
+});
+
+test('miscela due pose: pesi normalizzati e anti-contraddizione', () => {
+  const happy = makePose(EMOTION_CATALOG.felice.pose);
+  const sad = makePose(EMOTION_CATALOG.triste.pose);
+  const mixed = blendPoses(happy, 70, sad, 30);
+  assert.ok(mixed.mouth.curve > 0, 'bocca segue emozione dominante, non si appiattisce');
+  assert.ok(mixed.cheek.blush > sad.cheek.blush && mixed.cheek.blush < happy.cheek.blush);
+  assert.equal(mixed.eyelid.heaviness, sad.eyelid.heaviness);
+  const reversed = blendPoses(happy, 30, sad, 70);
+  assert.ok(reversed.mouth.curve < 0);
+  assert.deepEqual(blendPoses(happy, 0, sad, 0), makePose());
+  const viaIntent = resolveEmotionalIntent(createEmotionalIntent('felice', 1, 'triste', 0.5));
+  assert.ok(viaIntent.pose.mouth.curve > 0);
+});
+
+test('precedenza Parla/Ascolta: azioni held sopra la baseline', () => {
+  const listening = resolveEmotionalState({ emotion: 'felice', action: 'ascolta', intensity: 1 });
+  assert.equal(listening.action, 'ascolta');
+  assert.equal(listening.baseline, 'felice');
+  assert.ok(listening.pose.cheek.blush > 0, 'baseline felice resta leggibile');
+  const speaking = resolveEmotionalState({ emotion: 'triste', action: 'parla', intensity: 1 });
+  assert.equal(speaking.action, 'parla');
+  assert.ok(speaking.pose.mouth.open >= 0.7, 'bocca parla sopra baseline triste');
+  const both = resolveEmotionalIntent(createEmotionalIntent('parla', 1, 'ascolta', 1, 'felice'));
+  assert.equal(both.action, 'parla');
+});
+
+test('effetti pilota parametrici con grafica propria, max due, fuori dal volto', () => {
+  for (const name of ['heart', 'question', 'sweat']) {
+    const effect = EFFECT_CATALOG[name];
+    assert.ok(effect.svg.includes('<path'), `${name} ha SVG proprio`);
+    assert.ok(!effect.glyph, `${name} non usa emoji/glyph di sistema`);
+    assert.ok(effect.anchor.x < 0.25 || effect.anchor.x > 0.75, `${name} accanto al volto`);
+    for (const key of ['size', 'rotation', 'speed', 'durationMs']) assert.ok(key in effect);
+  }
+  const resolved = resolveEmotionalIntent(createEmotionalIntent('sorpreso', 1));
+  assert.ok(resolved.effectDescriptors.length <= MAX_EFFECTS);
+});
+
+test('transizioni posa->posa con durata/easing e ritorno al neutro', () => {
+  const from = makePose(EMOTION_CATALOG.sorpreso.pose);
+  const transition = createTransition(from, NEUTRAL_POSE,
+    { now: 1000, durationMs: 400, easing: 'snap' });
+  assert.deepEqual(sampleTransition(transition, 1000), from);
+  const mid = sampleTransition(transition, 1200);
+  assert.ok(mid.eyeL.open < from.eyeL.open && mid.eyeL.open > NEUTRAL_POSE.eyeL.open);
+  assert.deepEqual(sampleTransition(transition, 5000), clampPose(NEUTRAL_POSE));
+  assert.equal(blinkEnvelope(0), 0);
+  assert.ok(Math.abs(blinkEnvelope(0.5) - 1) < 1e-9);
+  assert.deepEqual(interpolatePose(from, NEUTRAL_POSE, 2), clampPose(NEUTRAL_POSE));
+});
+
+test('intenti non validi rifiutati, intensità clampata', () => {
+  assert.throws(() => createEmotionalIntent('inesistente'));
+  assert.equal(createEmotionalIntent('felice', 5).intensity, 1);
+  assert.equal(createEmotionalIntent('felice', -2).intensity, 0);
+});
+
+test('ogni emozione Fase B: posa riconoscibile, clamp e sopracciglia sicure', () => {
+  const signatures = new Set();
+  for (const name of [...FASE_B, 'felice', 'calmo', 'sorpreso', 'triste']) {
+    const resolved = resolveEmotionalIntent(createEmotionalIntent(name, 1));
+    const pose = resolved.pose;
+    assert.ok(pose.browL.thickness <= 0.35 && pose.browR.thickness <= 0.35, name);
+    assert.ok(pose.browL.gap >= 0.7 && pose.browR.gap >= 0.7, name);
+    assert.ok(resolved.effectDescriptors.length <= MAX_EFFECTS, name);
+    for (const effect of resolved.effectDescriptors) {
+      assert.ok(effect.anchor.x < 0.3 || effect.anchor.x > 0.7, `${name}/${effect.name} accanto al volto`);
+    }
+    // Distinct facial signature, not only colour/brightness.
+    const signature = [pose.eyeL.open, pose.eyeL.arc, pose.browL.innerTilt,
+      pose.mouth.curve, pose.mouth.open, pose.cheek.blush, pose.head.tilt,
+      pose.head.pitch, pose.gaze.x, pose.gaze.y]
+      .map(v => v.toFixed(2)).join('|');
+    assert.ok(!signatures.has(signature), `posa duplicata: ${name}`);
+    signatures.add(signature);
+    const half = resolveEmotionalIntent(createEmotionalIntent(name, 0.5));
+    assert.ok(Math.abs(half.pose.mouth.curve) <= Math.abs(pose.mouth.curve) + 0.2, name);
+  }
+});
+
+test('sinonimi dichiarati e nomi con accenti risolti al canonico', () => {
+  assert.equal(resolveEmotionName('Curiosità'), 'curiosita');
+  assert.equal(resolveEmotionName('felicità'), 'gioia');
+  assert.equal(resolveEmotionName('stupore'), 'sorpresa');
+  assert.equal(resolveEmotionName('malinconia'), 'tristezza');
+  assert.equal(resolveEmotionName('inesistente'), null);
+  for (const target of Object.values(EMOTION_SYNONYMS)) assert.ok(EMOTION_CATALOG[target]);
+  const intent = createEmotionalIntent('felicità', 1);
+  assert.equal(intent.primary, 'gioia');
+  assert.equal(resolveEmotionalIntent(intent).label, 'Gioia');
+});
+
+test('miscela e intensità funzionano anche per le nuove emozioni', () => {
+  const mixed = resolveEmotionalIntent(createEmotionalIntent('gioia', 0.7, 'sorpresa', 0.6));
+  assert.ok(mixed.pose.mouth.curve > 0);
+  assert.ok(mixed.effectDescriptors.length <= MAX_EFFECTS);
+  const calm = resolveEmotionalIntent(createEmotionalIntent('rabbia', 0));
+  assert.deepEqual(calm.pose, clampPose(NEUTRAL_POSE));
+});
