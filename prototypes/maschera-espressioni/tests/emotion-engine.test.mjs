@@ -9,7 +9,8 @@ import {
   NEUTRAL_POSE, makePose, clampPose, applyIntensity, interpolatePose,
   blendPoses, createTransition, sampleTransition, blinkEnvelope, clampGaze,
   mouthRenderParams, MOUTH_D_START, MOUTH_D_FULL, mouthInsideMask, mouthExtents, MASK_PLATE_BOUNDS,
-  eyelashRenderParams
+  eyelashRenderParams, donutEyeRenderParams, dolceLidRenderParams,
+  noseRenderParams
 } from '../src/face-pose.js';
 
 const FASE_B = ['gioia', 'entusiasmo', 'tenerezza', 'affetto', 'tristezza',
@@ -242,4 +243,55 @@ test('ciglia piccole: discrete a occhi aperti, leggibili a occhi chiusi', () => 
   // Blend/intensity keep the channel finite and clamped.
   const mixed = blendPoses(pose, 60, makePose(EMOTION_CATALOG.sonnolenza.pose), 40);
   assert.ok(mixed.eyelashes.amount >= 0 && mixed.eyelashes.amount <= 1.15);
+});
+
+test('occhi ciambella Con viso: anello con foro, blink chiude, sorpresa ingrandisce', () => {
+  const open = donutEyeRenderParams({ open: 1, width: 1, height: 1 }, 0, { thickness: 1, hole: 1 });
+  assert.ok(open.scaleY > 0.9 && open.holeScale > 0.8, 'anello aperto con foro scuro');
+  assert.ok(open.pupilOpacity > 0.9 && open.pupilTravel > 0.01, 'pupilla nel foro segue sguardo');
+  const blink = donutEyeRenderParams({ open: 1, width: 1, height: 1 }, 1, { thickness: 1, hole: 1 });
+  assert.ok(blink.scaleY < 0.12 && blink.closedLine, 'blink schiaccia in linea chiusa');
+  assert.equal(blink.pupilOpacity, 0);
+  const surprise = donutEyeRenderParams({ open: 1.3, width: 1.1, height: 1.35 }, 0, {});
+  assert.ok(surprise.scaleY > open.scaleY * 1.4, 'sorpresa ciambelle più grandi');
+  // Clamps: ring never fills its hole nor disappears.
+  const extreme = clampPose({ eyeRing: { thickness: 9, hole: 9 } });
+  assert.equal(extreme.eyeRing.thickness, 1.45);
+  assert.equal(extreme.eyeRing.hole, 1.3);
+  const params = donutEyeRenderParams({ open: 9, width: 9, height: 9 }, 9, extreme.eyeRing);
+  assert.ok(params.scaleX <= 1.65 && params.tubeScale <= 1.45 && params.holeScale <= 1.3);
+});
+
+test('palpebre Dolce animate: blink, pesantezza ed emozioni chiudono le palpebre', () => {
+  const open = dolceLidRenderParams(0, 0);
+  assert.ok(open.upperCoverage <= 0.12 && open.lowerCoverage <= 0.1, 'aperte: palpebre al bordo');
+  const blink = dolceLidRenderParams(1, 0);
+  assert.ok(blink.upperCoverage > 0.95, 'blink: palpebra superiore copre');
+  assert.ok(blink.lowerCoverage > 0.6, 'blink: palpebra inferiore sale');
+  assert.ok(blink.irisDim < open.irisDim);
+  const sleepy = dolceLidRenderParams(0, 1);
+  assert.ok(sleepy.upperCoverage > 0.7, 'pesantezza Sonnolenza abbassa le palpebre');
+  const half = dolceLidRenderParams(0.5, 0);
+  assert.ok(half.upperCoverage > open.upperCoverage
+    && half.upperCoverage < blink.upperCoverage, 'passaggio continuo');
+  // Dolce brows use the shared brow channels, clamped thin and short.
+  const angry = makePose(EMOTION_CATALOG.rabbia.pose);
+  assert.ok(angry.browL.thickness <= 0.35 && angry.browL.length <= 1.15);
+  assert.ok(angry.browL.innerTilt !== NEUTRAL_POSE.browL.innerTilt,
+    'sopracciglia Dolce si animano con le emozioni');
+});
+
+test('naso piccolo triangolare: più piccolo del vecchio ovale, dentro la maschera', () => {
+  const nose = noseRenderParams({ scale: 1, point: 1 });
+  assert.ok(nose.halfWidth < 0.042, 'più stretto del vecchio naso ovale');
+  assert.ok(nose.topY - nose.tipY < 0.07, 'più basso del vecchio naso ovale');
+  assert.ok(nose.tipY < 0 && nose.topY > 0, 'triangolo con punta in basso');
+  const round = noseRenderParams({ scale: 1, point: 0 });
+  assert.ok(round.tipY > nose.tipY, 'point 0 più rotondo, point 1 più triangolare');
+  const extreme = clampPose({ nose: { scale: 9, point: 9 } });
+  assert.equal(extreme.nose.scale, 1.15);
+  assert.equal(extreme.nose.point, 1);
+  const big = noseRenderParams(extreme.nose);
+  assert.ok(big.halfWidth < 0.04 && big.topY - big.tipY < 0.08,
+    'anche al massimo resta piccolo e dentro la maschera');
 });
