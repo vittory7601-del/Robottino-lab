@@ -322,6 +322,36 @@ setIrisColor(irisColor);
 setHairColor(hairColor);
 setMouthType(mouthType);
 
+// Colori personalizzabili del rivestimento esterno e della piastra frontale.
+let shellColor = '#7babfb';
+let plateColor = '#1447c8';
+function setShellColor(hex) {
+  shellColor = hex;
+  shellMaterial.color.set(srgb(hex));
+  rimMaterial.color.set(srgb(hex));
+  const picker = document.querySelector('#shell-color');
+  if (picker) picker.value = hex;
+  document.querySelectorAll('[data-shell]').forEach(button =>
+    button.classList.toggle('active', button.dataset.shell.toLowerCase() === hex.toLowerCase()));
+}
+function setPlateColor(hex) {
+  plateColor = hex;
+  maskMaterial.color.set(srgb(hex));
+  maskMaterial.emissive.set(srgb(hex));
+  const picker = document.querySelector('#plate-color');
+  if (picker) picker.value = hex;
+  document.querySelectorAll('[data-plate]').forEach(button =>
+    button.classList.toggle('active', button.dataset.plate.toLowerCase() === hex.toLowerCase()));
+}
+document.querySelectorAll('[data-shell]').forEach(button =>
+  button.addEventListener('click', () => setShellColor(button.dataset.shell)));
+document.querySelectorAll('[data-plate]').forEach(button =>
+  button.addEventListener('click', () => setPlateColor(button.dataset.plate)));
+document.querySelector('#shell-color')?.addEventListener('input', event => setShellColor(event.target.value));
+document.querySelector('#plate-color')?.addEventListener('input', event => setPlateColor(event.target.value));
+setShellColor(shellColor);
+setPlateColor(plateColor);
+
 let maskType = 'viso';
 function setMaskType(type) {
   maskType = type;
