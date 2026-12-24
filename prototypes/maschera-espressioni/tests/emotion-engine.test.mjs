@@ -8,7 +8,8 @@ import {
 import {
   NEUTRAL_POSE, makePose, clampPose, applyIntensity, interpolatePose,
   blendPoses, createTransition, sampleTransition, blinkEnvelope, clampGaze,
-  mouthRenderParams, MOUTH_D_START, MOUTH_D_FULL, mouthInsideMask, mouthExtents, MASK_PLATE_BOUNDS
+  mouthRenderParams, MOUTH_D_START, MOUTH_D_FULL, mouthInsideMask, mouthExtents, MASK_PLATE_BOUNDS,
+  eyelashRenderParams
 } from '../src/face-pose.js';
 
 const FASE_B = ['gioia', 'entusiasmo', 'tenerezza', 'affetto', 'tristezza',
@@ -207,4 +208,38 @@ test('bocca sempre dentro la maschera, anche D piena e Parla', () => {
   const e = mouthExtents(extreme, 1);
   assert.ok(e.bottom >= MASK_PLATE_BOUNDS.bottom + MASK_PLATE_BOUNDS.margin);
   assert.ok(e.right <= MASK_PLATE_BOUNDS.right - MASK_PLATE_BOUNDS.margin);
+});
+
+test('ciglia piccole: discrete a occhi aperti, leggibili a occhi chiusi', () => {
+  const pose = makePose(EMOTION_CATALOG.felice.pose);
+  assert.ok(pose.eyelashes.amount > NEUTRAL_POSE.eyelashes.amount);
+  const open = eyelashRenderParams(pose.eyelashes, 0, 'viso', true);
+  const closed = eyelashRenderParams(pose.eyelashes, 1, 'viso', true);
+  assert.ok(open.visible && closed.visible);
+  assert.ok(open.opacity < 0.25, 'a occhi aperti solo un accenno');
+  assert.ok(closed.opacity > open.opacity * 2.5, 'a occhi chiusi leggibili');
+  assert.ok(closed.lengthScale > open.lengthScale, 'si dispiegano chiudendo');
+  assert.ok(closed.tipLift < open.tipLift, 'punte calano a occhio chiuso');
+  // Dolce slightly more evident than Con viso; Semplice has none.
+  assert.ok(eyelashRenderParams(pose.eyelashes, 1, 'dolce', true).opacity
+    > closed.opacity);
+  assert.equal(eyelashRenderParams(pose.eyelashes, 1, 'classica', true).visible, false);
+  // Toggle off hides them in every mode.
+  assert.equal(eyelashRenderParams(pose.eyelashes, 1, 'dolce', false).visible, false);
+  // Clamps: extreme parameters never become brows or second eyes.
+  const extreme = clampPose({ eyelashes: { amount: 9, length: 9, curl: 9 } });
+  assert.equal(extreme.eyelashes.amount, 1.15);
+  assert.equal(extreme.eyelashes.length, 1.25);
+  assert.equal(extreme.eyelashes.curl, 1);
+  const params = eyelashRenderParams(extreme.eyelashes, 9, 'dolce', true);
+  assert.ok(params.opacity <= 0.95 && params.lengthScale <= 1.35);
+  assert.ok(params.thicknessScale <= 1.15);
+  // Closed-eye emotions carry stronger lashes than neutral.
+  for (const name of ['calmo', 'sonnolenza', 'tenerezza', 'affetto']) {
+    assert.ok(makePose(EMOTION_CATALOG[name].pose).eyelashes.amount
+      > NEUTRAL_POSE.eyelashes.amount, name);
+  }
+  // Blend/intensity keep the channel finite and clamped.
+  const mixed = blendPoses(pose, 60, makePose(EMOTION_CATALOG.sonnolenza.pose), 40);
+  assert.ok(mixed.eyelashes.amount >= 0 && mixed.eyelashes.amount <= 1.15);
 });
