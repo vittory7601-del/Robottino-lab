@@ -1,9 +1,36 @@
 import * as THREE from 'three';
+import { createEmotionalIntent, resolveEmotionalIntent, EFFECT_CATALOG } from './emotion-engine.js';
 import './style.css';
 
 const viewport = document.querySelector('#viewport');
 const expressionLabel = document.querySelector('#current-expression');
 const buttons = [...document.querySelectorAll('[data-expression]')];
+const intensityInput = document.querySelector('#emotion-intensity');
+const intensityValue = document.querySelector('#intensity-value');
+const effectDescription = document.querySelector('#effect-description');
+const effectLayer = document.querySelector('#emotion-effects');
+let emotionIntensity = 0.6;
+
+function renderEmotionEffects(name) {
+  if (!effectLayer) return;
+  const intent = resolveEmotionalIntent(createEmotionalIntent(name, emotionIntensity));
+  effectLayer.replaceChildren();
+  const effects = intent.effects.slice(0, 2);
+  effects.forEach((effectName, index) => {
+    const effect = EFFECT_CATALOG[effectName];
+    if (!effect) return;
+    const mark = document.createElement('span');
+    mark.className = 'emotion-mark';
+    mark.textContent = effect.glyph;
+    mark.dataset.effect = effectName;
+    mark.style.setProperty('--effect-intensity', String(0.55 + intent.intensity * 0.75));
+    mark.style.setProperty('--effect-delay', `${index * 140}ms`);
+    effectLayer.append(mark);
+  });
+  effectDescription.textContent = effects.length
+    ? `Effetti visivi: ${effects.map(key => EFFECT_CATALOG[key].label.toLowerCase()).join(', ')}`
+    : 'Nessun effetto grafico aggiuntivo';
+}
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30);
@@ -389,8 +416,16 @@ function setExpression(name) {
   target = presets[name];
   expressionLabel.textContent = labels[name];
   buttons.forEach(button => button.classList.toggle('active', button.dataset.expression === name));
+  renderEmotionEffects(name);
 }
 buttons.forEach(button => button.addEventListener('click', () => setExpression(button.dataset.expression)));
+intensityInput?.addEventListener('input', event => {
+  emotionIntensity = Math.max(0, Math.min(1, Number(event.target.value) / 100));
+  if (intensityValue) intensityValue.value = `${event.target.value}%`;
+  if (intensityValue) intensityValue.textContent = `${event.target.value}%`;
+  renderEmotionEffects(expression);
+});
+renderEmotionEffects(expression);
 
 const clock = new THREE.Clock();
 function updateFace(dt, time) {
@@ -403,30 +438,37 @@ function updateFace(dt, time) {
   while (dRot < -Math.PI) dRot += Math.PI * 2;
   current.eyeRot += dRot * k;
 
+  const strength = emotionIntensity / 0.6;
+  const eyeX = 1 + (current.eyeScaleX - 1) * strength;
+  const eyeY = 1 + (current.eyeScaleY - 1) * strength;
+  const browLift = current.browY * strength;
+  const browTilt = current.browRot * strength;
+  const mouthStrength = Math.max(0.22, current.mouthScale * strength);
+
   if (maskType === 'dolce') {
     dolceEyes.forEach(eye => eye.scale.set(
-      Math.max(0.6, Math.min(1.2, current.eyeScaleX)),
-      Math.max(0.35, Math.min(1.25, current.eyeScaleY)), 1));
+      Math.max(0.6, Math.min(1.35, eyeX)),
+      Math.max(0.35, Math.min(1.45, eyeY)), 1));
     // In the original Dolce mode the mouth stays closed, including while speaking.
     const speakingPulse = expression === 'parla' ? 1 + 0.035 * Math.sin(time * 7) : 1;
     dolceMouth.scale.setScalar(speakingPulse);
   }
   arcEyes.forEach(eye => {
     eye.visible = target.arc;
-    eye.scale.set(current.eyeScaleX, current.eyeScaleY, 1);
+    eye.scale.set(eyeX, eyeY, 1);
     eye.rotation.z = current.eyeRot;
   });
   dotEyes.forEach(eye => {
     eye.visible = !target.arc;
-    eye.scale.set(0.070 * current.eyeScaleX, 0.090 * current.eyeScaleY, 0.03);
+    eye.scale.set(0.070 * eyeX, 0.090 * eyeY, 0.03);
   });
   brows.forEach(brow => {
-    brow.position.y = -0.115 + current.browY;
-    brow.rotation.z = brow.userData.side * current.browRot;
+    brow.position.y = -0.115 + browLift;
+    brow.rotation.z = brow.userData.side * browTilt;
   });
   mouth.visible = target.mouth === 'smile' || target.mouth === 'frown';
   mouth.rotation.z = target.mouth === 'frown' ? 0 : Math.PI;
-  mouth.scale.set(current.mouthScale, 0.8 * current.mouthScale, 1);
+  mouth.scale.set(mouthStrength, 0.8 * mouthStrength, 1);
   mouth.position.y = current.mouthY;
   mouthO.visible = target.mouth === 'o';
   mouthOpen.visible = target.mouth === 'open';
