@@ -1,41 +1,55 @@
 <!doctype html>
 <html lang="it">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#102b55" />
-    <title>Robottino — prototipo maschera</title>
-  </head>
-  <body>
-    <main class="app">
-      <header class="topbar">
-        <div>
-          <p class="eyebrow">ROBOTTINO LAB · PROTOTIPO 01</p>
-          <h1>La maschera originale</h1>
-          <p class="subtitle">Tre modalità ricostruite da Robottino Adult</p>
-        </div>
-        <span class="status">ANTEPRIMA 3D</span>
-      </header>
-      <section class="stage" aria-label="Anteprima tridimensionale della maschera">
-        <div id="viewport"></div>
-        <div class="stage-note">Trascina per ruotare · Rotellina per avvicinare</div>
-      </section>
-      <section class="controls mask-controls"><div class="section-heading"><div><h2>Modalità maschera</h2><p>Confronta le tre versioni originali.</p></div></div><div class="mask-grid"><button class="mask-button" data-mask="classica">Semplice</button><button class="mask-button active" data-mask="viso">Con viso</button><button class="mask-button" data-mask="dolce">Dolce</button></div></section>\n      <section class="controls">
-        <div class="section-heading">
-          <div><h2>Espressioni originali</h2><p>Le forme cambiano con transizioni morbide.</p></div>
-          <span id="current-expression">Felice</span>
-        </div>
-        <div class="expression-grid" id="expression-controls">
-          <button class="active" data-expression="felice">😊 Felice</button>
-          <button data-expression="calmo">😌 Calmo</button>
-          <button data-expression="sorpreso">😮 Sorpreso</button>
-          <button data-expression="triste">😟 Triste</button>
-          <button data-expression="ascolta">👂 Ascolta</button>
-          <button data-expression="parla">💬 Parla</button>
-        </div>
-      </section>
-      <footer>Prototipo isolato · nessuna modifica a Robottino Adult</footer>
-    </main>
-    <script type="module" src="/src/main.js"></script>
-  </body>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#3563bd">
+  <meta name="description" content="Prototipo isolato della maschera 3D di Robottino.">
+  <title>Robottino Lab — Maschera 3D</title>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <div>
+        <p class="eyebrow">ROBOTTINO LAB</p>
+        <h1>Maschera 3D</h1>
+        <p class="subtitle">Ricostruzione delle tre modalità originali</p>
+      </div>
+      <span class="status">PROTOTIPO</span>
+    </header>
+
+    <section class="stage" aria-label="Anteprima tridimensionale della maschera">
+      <div id="viewport"></div>
+      <div class="stage-note">Trascina per ruotare · Pizzica o usa la rotellina per zoomare</div>
+    </section>
+
+    <section class="controls" aria-labelledby="mask-heading">
+      <div class="section-heading">
+        <div><h2 id="mask-heading">Modalità</h2><p>Scegli quale maschera visualizzare.</p></div>
+      </div>
+      <div class="mask-grid">
+        <button type="button" data-mask="classica">Semplice</button>
+        <button type="button" data-mask="viso" class="active">Con viso</button>
+        <button type="button" data-mask="dolce">Dolce</button>
+      </div>
+    </section>
+
+    <section class="controls" aria-labelledby="expression-heading">
+      <div class="section-heading">
+        <div><h2 id="expression-heading">Espressioni</h2><p>Le espressioni si applicano alla modalità selezionata.</p></div>
+        <span id="current-expression" aria-live="polite">Felice</span>
+      </div>
+      <div class="expression-grid">
+        <button type="button" class="active" data-expression="felice">😊 Felice</button>
+        <button type="button" data-expression="calmo">😌 Calmo</button>
+        <button type="button" data-expression="sorpreso">😮 Sorpreso</button>
+        <button type="button" data-expression="triste">😟 Triste</button>
+        <button type="button" data-expression="ascolta">👂 Ascolta</button>
+        <button type="button" data-expression="parla">💬 Parla</button>
+      </div>
+    </section>
+    <p id="prototype-note">Versione di lavoro: non modifica Robottino Adult.</p>
+  </main>
+  <script type="module" src="/src/main.js"></script>
+</body>
 </html>
