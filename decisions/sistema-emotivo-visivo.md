@@ -183,3 +183,42 @@ palpebra blu maschera, così legge come taglio e non calotta rosa, con
 piega anime sottile rosa chiarissimo e linea ciglia a chiusura; niente
 calotta sotto, il fattore sotto è solo interno come schiacciamento
 leggero del basso occhio chiudendosi.
+
+## Dolce palpebre clip plane 3D solo superiore (scelta e OK di Betty, 24 dicembre 2026)
+
+Dopo i NO alle calotte rosa sopra/sotto, alla variante B «piega anime
+sottile» e al taglio con fattori smorzati stile Adafruit Monster, Betty
+ha scelto esplicitamente la variante **A) clip plane 3D solo superiore**
+per le palpebre Dolce e il 24 dicembre 2026 alle 20:37 CET ha dato
+**OK sul telefono** (Galaxy A15, file HTML unico offline) alla versione
+con clip plane. Questa è la soluzione Dolce approvata; non riproporre le
+varianti bocciate.
+
+Implementazione in `src/main.js` (solo rendering, motore e catalogo
+invariati): `renderer.localClippingEnabled = true`; un `THREE.Plane` per
+occhio (`dolceClipPlanes[2]`, normale (0,-1,0)); materiali delle parti
+dell'occhio Dolce (contorno, bianco, iride, pupilla, riflesso) clonati
+per occhio e collegati al piano corrispondente (`clippingPlanes`,
+`clipShadows`); piano ricalcolato ogni frame in spazio mondo dalla
+posizione dell'occhio, così segue tilt/pitch/yaw della testa; quota del
+piano interpolata da **openY 0.17** (aperto) a **closedY -0.13**
+(chiuso) in base a `upperCoverage` di `dolceLidRenderParams()`, con
+smorzamento esistente; `irisDim` applicato ai materiali iride clonati;
+schiacciamento leggero del basso occhio chiudendosi conservato. Niente
+mesh rosa né calotte: l'occhio viene tagliato pulito dall'alto.
+
+Le mesh legacy delle palpebre Dolce (calotta superiore, bordo, pieghe)
+restano nel grafo con `visible = false` per rollback immediato: per
+tornare indietro basta riattivarle e disattivare l'aggiornamento dei
+piani di clipping.
+
+Stato maschere al 24 dicembre 2026 sera, dopo l'OK:
+- **Dolce**: clip plane 3D solo superiore, OK Betty sul telefono;
+  sopracciglia piccole sottili animate e piccole ciglia conservate.
+- **Semplice**: occhi stile FluxGarage RoboEyes (tagli angolati), non
+  bocciata da Betty; tenere com'è finché non dice altro (nessun OK
+  esplicito separato registrato).
+- **Con viso**: occhi a ciambella stile Orbit e naso piccolo
+  triangolare, accettati finora.
+- **Bocca**: A+B, sempre interamente dentro la maschera (vincolo
+  assoluto di Betty), invariata.
