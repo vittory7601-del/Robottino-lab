@@ -20,6 +20,7 @@ export { NEUTRAL_POSE };
 
 const bothEyes = eye => ({ eyeL: { ...eye }, eyeR: { ...eye } });
 const bothBrows = brow => ({ browL: { ...brow }, browR: { ...brow } });
+const bothSimple = eye => ({ simpleEyeL: { ...eye }, simpleEyeR: { ...eye } });
 const emo = (label, family, pose, effects, motion, transitionMs, easing, blinkIntervalMs) => ({
   label, family, kind: 'emotion', pose, effects, motion,
   timing: { transitionMs, easing, blinkIntervalMs }, durationMs: 2000
@@ -37,6 +38,7 @@ export const EMOTION_CATALOG = {
     label: 'Felice', family: 'gioia', kind: 'emotion',
     pose: {
       ...bothEyes({ open: 0.88, width: 1.02, height: 0.92, arc: 1 }),
+      ...bothSimple({ top: 0.38, bottom: 0.18, curve: 0.95 }),
       eyelashes: { amount: 1, length: 1.08, curl: 0.55 },
       ...bothBrows({ lift: 0.32, innerTilt: 0.1, outerTilt: -0.05, curve: 0.55 }),
       mouth: { curve: 0.9, open: 0.08, width: 1.12, y: 0.05 },
@@ -53,6 +55,7 @@ export const EMOTION_CATALOG = {
     label: 'Calmo', family: 'calma', kind: 'emotion',
     pose: {
       ...bothEyes({ open: 0.66, width: 0.98, height: 0.78 }),
+      ...bothSimple({ top: 0, bottom: 0, curve: 0.28 }),
       eyelid: { heaviness: 0.32 }, eyelashes: { amount: 0.92, length: 1.04, curl: 0.4 },
       ...bothBrows({ lift: 0.05, curve: 0.3 }),
       mouth: { curve: 0.38, width: 0.82 },
@@ -68,6 +71,7 @@ export const EMOTION_CATALOG = {
     label: 'Sorpreso', family: 'sorpresa', kind: 'emotion',
     pose: {
       ...bothEyes({ open: 1.38, width: 1.28, height: 1.42, y: 0.08 }),
+      ...bothSimple({ radius: 0.92 }),
       pupil: { size: 0.78 },
       iris: { size: 0.92, brightness: 1.2 },
       ...bothBrows({ lift: 1.0, innerTilt: 0.15, outerTilt: 0.1, curve: 0.7, gap: 1.35 }),
@@ -83,6 +87,7 @@ export const EMOTION_CATALOG = {
     label: 'Triste', family: 'tristezza', kind: 'emotion',
     pose: {
       ...bothEyes({ open: 0.78, width: 0.96, height: 0.84, arc: 1, flip: 1, y: -0.06 }),
+      ...bothSimple({ top: 0.10, topTilt: -0.82, bottom: 0.08 }),
       eyelid: { heaviness: 0.42 },
       ...bothBrows({ lift: 0.42, innerTilt: 0.85, outerTilt: -0.45, curve: -0.25 }),
       mouth: { curve: -0.82, width: 0.88, y: -0.22 },
@@ -99,6 +104,7 @@ export const EMOTION_CATALOG = {
   // --- Fase B: catalogo emozioni completo (pose distinte, non solo colore) ---
   gioia: emo('Gioia', 'gioia', {
     ...bothEyes({ open: 0.82, width: 1.05, height: 0.9, arc: 1 }),
+    ...bothSimple({ top: 0.42, bottom: 0.22, curve: 1 }),
     eyelashes: { amount: 1.02, length: 1.1, curl: 0.58 },
     ...bothBrows({ lift: 0.45, curve: 0.65 }),
     mouth: { curve: 1, open: 0.52, width: 1.22, y: 0.08 },
@@ -131,6 +137,7 @@ export const EMOTION_CATALOG = {
   }, ['heart', 'sparkles'], 'slow-sway', 550, 'gentle', [2200, 4200]),
   tristezza: emo('Tristezza', 'tristezza', {
     ...bothEyes({ open: 0.7, width: 0.94, height: 0.8, arc: 1, flip: 1, y: -0.1 }),
+    ...bothSimple({ top: 0.14, topTilt: -0.92, bottom: 0.10 }),
     eyelid: { heaviness: 0.55 },
     ...bothBrows({ lift: 0.55, innerTilt: 0.95, outerTilt: -0.55, curve: -0.35 }),
     mouth: { curve: -0.95, width: 0.85, y: -0.28 },
@@ -148,6 +155,7 @@ export const EMOTION_CATALOG = {
   rabbia: emo('Rabbia', 'rabbia', {
     eyeL: { open: 0.72, width: 1.05, height: 0.78, tilt: -0.45 },
     eyeR: { open: 0.72, width: 1.05, height: 0.78, tilt: 0.45 },
+    ...bothSimple({ top: 0.24, topTilt: 0.88, bottom: 0.06 }),
     pupil: { size: 0.8 },
     ...bothBrows({ lift: -0.32, innerTilt: -1, outerTilt: 0.55, curve: -0.6, gap: 0.75 }),
     mouth: { curve: -0.45, width: 0.82, asymmetry: 0.2, y: -0.1 },
@@ -179,6 +187,7 @@ export const EMOTION_CATALOG = {
   }, ['sweat', 'question'], 'slow-sway', 450, 'smooth', [2000, 4000]),
   sorpresa: emo('Sorpresa', 'sorpresa', {
     ...bothEyes({ open: 1.5, width: 1.34, height: 1.55, y: 0.1 }),
+    ...bothSimple({ radius: 0.98 }),
     pupil: { size: 0.72 },
     ...bothBrows({ lift: 1.15, curve: 0.8, gap: 1.5 }),
     mouth: { curve: 0, open: 1, width: 0.5, oShape: 1, y: -0.1 },
@@ -194,6 +203,8 @@ export const EMOTION_CATALOG = {
   }, ['star', 'heart'], 'gentle-bounce', 420, 'smooth', [4200, 8000]),
   curiosita: emo('Curiosità', 'curiosita', {
     ...bothEyes({ open: 1.18, width: 1.08, height: 1.2 }),
+    simpleEyeL: { top: 0.02, radius: 0.72 },
+    simpleEyeR: { top: 0.30, topTilt: 0.22, bottom: 0.08, radius: 0.60 },
     browL: { lift: 0.85, curve: 0.6, gap: 1.2 },
     browR: { lift: 0.25, curve: 0.35 },
     mouth: { curve: 0.3, open: 0.18, width: 0.78, asymmetry: 0.3 },
@@ -249,6 +260,7 @@ export const EMOTION_CATALOG = {
   }, ['ellipsis'], 'slow-sway', 700, 'gentle', [1400, 2800]),
   sonnolenza: emo('Sonnolenza', 'stanchezza', {
     ...bothEyes({ open: 0.34, width: 0.96, height: 0.52, arc: 1, flip: 1 }),
+    ...bothSimple({ top: 0.10, bottom: 0.06, curve: -0.15 }),
     eyelid: { heaviness: 1 }, eyelashes: { amount: 1.05, length: 1.12, curl: 0.25 },
     ...bothBrows({ lift: -0.05, curve: 0.15 }),
     mouth: { curve: 0.12, open: 0.3, width: 0.6, oShape: 1, y: -0.08 },

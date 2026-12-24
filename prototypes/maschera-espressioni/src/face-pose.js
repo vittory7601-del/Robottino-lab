@@ -13,6 +13,9 @@
  */
 
 const eye = () => ({ open: 1, width: 1, height: 1, tilt: 0, x: 0, y: 0, arc: 0, flip: 0 });
+const simpleEye = () => ({
+  top: 0, bottom: 0, topTilt: 0, bottomTilt: 0, curve: 0, radius: 0.55
+});
 const brow = () => ({
   lift: 0, innerTilt: 0, outerTilt: 0, curve: 0.2,
   length: 1, thickness: 0.18, gap: 1
@@ -34,6 +37,15 @@ export const NEUTRAL_POSE = Object.freeze({
   // Robottino. Thickness/hole are clamped so the ring stays a ring:
   // never a filled dot, never a thin circle lost on the mask.
   eyeRing: { thickness: 1, hole: 1 },
+  // Semplice eyes (Betty, 24 Dec 2026): luminous rounded-rectangle eyes
+  // with eyelids as cuts on the eye shape, conceptually inspired by
+  // FluxGarage RoboEyes (GPL-3.0: concept only, no code/assets copied,
+  // geometry drawn for Robottino). top/bottom are lid cut amounts,
+  // tilts angle the cut (positive topTilt = inner edge lower, angry;
+  // negative = inner edge higher, sad), curve bows the lower cut
+  // (happy crescent), radius rounds the corners (surprise rounder).
+  simpleEyeL: simpleEye(),
+  simpleEyeR: simpleEye(),
   browL: brow(),
   browR: brow(),
   mouth: { curve: 0.15, open: 0, width: 1, asymmetry: 0, y: 0, oShape: 0 },
@@ -63,6 +75,12 @@ export const POSE_RANGES = {
   'eyelashes.amount': [0, 1.15], 'eyelashes.length': [0.45, 1.25],
   'eyelashes.curl': [-1, 1],
   'eyeRing.thickness': [0.55, 1.45], 'eyeRing.hole': [0.55, 1.3],
+  'simpleEyeL.top': [0, 0.92], 'simpleEyeR.top': [0, 0.92],
+  'simpleEyeL.bottom': [0, 0.92], 'simpleEyeR.bottom': [0, 0.92],
+  'simpleEyeL.topTilt': [-1, 1], 'simpleEyeR.topTilt': [-1, 1],
+  'simpleEyeL.bottomTilt': [-1, 1], 'simpleEyeR.bottomTilt': [-1, 1],
+  'simpleEyeL.curve': [-1, 1], 'simpleEyeR.curve': [-1, 1],
+  'simpleEyeL.radius': [0.3, 1], 'simpleEyeR.radius': [0.3, 1],
   'browL.lift': [-0.5, 1.2], 'browR.lift': [-0.5, 1.2],
   'browL.innerTilt': [-1, 1], 'browR.innerTilt': [-1, 1],
   'browL.outerTilt': [-1, 1], 'browR.outerTilt': [-1, 1],
@@ -352,29 +370,42 @@ export function donutEyeRenderParams(eye = {}, closure = 0, ring = {}) {
 }
 
 /**
- * Dolce eyelid rendering parameters (Betty, 24 Dec 2026, variant B
- * "piega anime sottile"): upper lid only, a thin very-pale-pink anime
- * fold with a light double crease; no lower lid and no big pink caps.
- * Open, the fold is a delicate crescent at the top of the eye; blink,
- * wink, heaviness and sleepiness lower it with a curved lash line.
- * As it closes, the lower part of the eye squashes slightly upward to
- * meet it (lowerSquash, clamped light), leaving a small lower crescent
- * instead of a full pink oval.
+ * Dolce eyelid rendering parameters (Betty, 24 Dec 2026): concept
+ * inspired by Adafruit Monster Eyes (MIT: concept only, no assets
+ * copied) — eyelids as damped 0..1 coverage factors that cut the eye
+ * fluidly. Visually only a delicate upper lid: its surface is mask
+ * blue, so it reads as a cut on the eye, never a pink cap; a thin
+ * pale anime fold and the curved lash line stay as the delicate
+ * detail. The lower factor exists only internally as the light
+ * squash of the lower eye toward the upper lid (Betty: "quando si
+ * chiudono si schiaccia occhio basso leggermente"), never a lower
+ * cap. The renderer damps the factors frame by frame (dampFactor)
+ * so blink/wink/heaviness move smoothly without snapping.
  */
+export function dampFactor(current, target, rate = 0.22) {
+  const c = clamp(Number(current) || 0, 0, 1);
+  const t = clamp(Number(target) || 0, 0, 1);
+  return clamp(c + (t - c) * clamp(rate, 0.01, 1), 0, 1);
+}
+
 export function dolceLidRenderParams(closure = 0, heaviness = 0) {
   const closed = clamp(Math.max(Number(closure) || 0,
     (Number(heaviness) || 0) * 0.72), 0, 1);
   return {
     closure: closed,
-    // Fraction of eye height covered from the top: delicate fold when
+    // Monster-style coverage factors 0..1, damped by the renderer.
+    upperFactor: closed,
+    // Internal only: invisible lower deformation, never a cap.
+    lowerFactor: clamp(closed * 0.35, 0, 0.35),
+    // Fraction of eye height cut from the top: barely a fold when
     // open, clean closure when shut, never the whole eye.
-    upperCoverage: clamp(0.12 + closed * 0.62, 0.10, 0.78),
-    // No lower lid in Dolce (Betty: "palpebre solo sopra").
+    upperCoverage: clamp(0.06 + closed * 0.76, 0.04, 0.84),
+    // No visible lower lid in Dolce (Betty: "palpebre solo sopra").
     lowerCoverage: 0,
     // Light squash of the lower eye toward the upper lid, 0..0.16.
     lowerSquash: clamp(closed * 0.16, 0, 0.16),
-    // Double anime crease: clearest open, softer as the lid lowers.
-    foldOpacity: clamp(0.55 - closed * 0.20, 0.25, 0.6),
+    // Thin pale anime fold: clearest open, softer as the lid lowers.
+    foldOpacity: clamp(0.38 - closed * 0.16, 0.16, 0.42),
     // Iris/highlights dim under the lid instead of shining through.
     irisDim: clamp(1 - closed * 0.85, 0.12, 1)
   };
@@ -395,5 +426,51 @@ export function noseRenderParams(nose = {}) {
     topY: 0.021 * scale,
     tipY: -(0.020 + point * 0.015) * scale,
     corner: 0.010 * scale
+  };
+}
+
+/**
+ * Semplice eye rendering parameters (Betty, 24 Dec 2026): luminous
+ * soft rounded-rectangle/vertical-oval eyes, small and close-set,
+ * with eyelids as angled cuts on the eye shape — conceptually
+ * inspired by FluxGarage RoboEyes (GPL-3.0, concept only; geometry
+ * and mapping are Robottino's own). Explicit simpleEye channel values
+ * combine with a mapping from the existing pose so every catalog
+ * emotion reads without brows/mouth/nose/lashes:
+ * - happy arcs -> lower cut rises with a bowed curve (crescent);
+ * - angry brow/eye tilt -> upper cut angles down toward the nose;
+ * - sad inner-brow lift -> upper cut angles up toward the nose;
+ * - heaviness -> horizontal upper cut (sleepy/calm);
+ * - wide-open eyes -> larger and rounder (surprise);
+ * - blink/wink closure -> both cuts meet and the eye flattens to a line.
+ */
+export function simpleEyeRenderParams(eye = {}, brow = {}, simple = {}, closure = 0, heaviness = 0) {
+  const closed = clamp(Number(closure) || 0, 0, 1);
+  const heavy = clamp(Number(heaviness) || 0, 0, 1);
+  const open = clamp(Number(eye.open) || 1, 0.05, 1.5);
+  const arc = clamp(Number(eye.arc) || 0, 0, 1);
+  const flip = clamp(Number(eye.flip) || 0, 0, 1);
+  const happyArc = arc * (1 - flip);
+  const sadArc = arc * flip;
+  const innerTilt = clamp(Number(brow.innerTilt) || 0, -1, 1);
+  const lift = clamp(Number(brow.lift) || 0, -0.5, 1.2);
+  const top = clamp((Number(simple.top) || 0) + heavy * 0.20
+    + Math.max(0, -lift) * 0.22 + closed * 0.58, 0, 0.96);
+  const bottom = clamp((Number(simple.bottom) || 0) + happyArc * 0.16
+    + sadArc * 0.10 + closed * 0.40, 0, 0.96);
+  const topTilt = clamp((Number(simple.topTilt) || 0)
+    - innerTilt * 0.55, -1, 1);
+  const bottomTilt = clamp(Number(simple.bottomTilt) || 0, -1, 1);
+  const curve = clamp((Number(simple.curve) || 0) + happyArc * 0.75
+    - sadArc * 0.45, -1, 1);
+  const radius = clamp((simple.radius === undefined ? 0.55 : Number(simple.radius))
+    + Math.max(0, open - 1.15) * 0.55, 0.3, 1);
+  return {
+    closure: closed,
+    top, bottom, topTilt, bottomTilt, curve, radius,
+    scaleX: clamp((Number(eye.width) || 1) * (0.94 + open * 0.08), 0.55, 1.6),
+    scaleY: clamp((Number(eye.height) || 1) * (0.85 + open * 0.22)
+      * (1 + happyArc * 0.22 + heavy * 0.35) * (1 - closed * 0.84), 0.06, 1.75),
+    closedLine: closed > 0.82 || top + bottom > 1.28
   };
 }

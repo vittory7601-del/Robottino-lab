@@ -4,7 +4,7 @@ import {
   NEUTRAL_POSE, createTransition, sampleTransition, isTransitionDone,
   blinkEnvelope, nextBlinkDelay, clampGaze, clamp, mouthRenderParams,
   eyelashRenderParams, donutEyeRenderParams, dolceLidRenderParams,
-  noseRenderParams
+  noseRenderParams, simpleEyeRenderParams, dampFactor
 } from './face-pose.js';
 import './style.css';
 
@@ -271,11 +271,65 @@ const lipGeometry = new THREE.ExtrudeGeometry(lipShape, {
 });
 mesh(head, lipGeometry, rimMaterial, 'MaskSetting', [0, -0.24, 0.4016]);
 
+
+// Semplice RoboEyes-style eye (Betty, 24 Dec 2026; FluxGarage RoboEyes
+// GPL-3.0 concept only, no code/assets copied): a luminous soft
+// rounded-rectangle shape whose top/bottom edges are cut by angled
+// eyelid lines. Outline is a squircle sampled per frame and clamped
+// between the two cut lines, fan-triangulated from the centre.
+const ROBO_EYE_POINTS = 56;
+function makeRoboEyeGeometry() {
+  const geometry = new THREE.BufferGeometry();
+  const positions = new Float32Array((ROBO_EYE_POINTS + 2) * 3);
+  const normals = new Float32Array((ROBO_EYE_POINTS + 2) * 3);
+  const indices = [];
+  for (let i = 0; i < ROBO_EYE_POINTS; i += 1) {
+    indices.push(0, 1 + i, 1 + ((i + 1) % ROBO_EYE_POINTS));
+  }
+  for (let i = 0; i < ROBO_EYE_POINTS + 2; i += 1) normals[i * 3 + 2] = 1;
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  geometry.setIndex(indices);
+  return geometry;
+}
+function updateRoboEye(geometry, params, side) {
+  const a = 0.082, b = 0.108;
+  const power = 0.30 + params.radius * 0.68;
+  const positions = geometry.attributes.position.array;
+  const outline = [];
+  for (let i = 0; i < ROBO_EYE_POINTS; i += 1) {
+    const angle = (i / ROBO_EYE_POINTS) * Math.PI * 2;
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    const x = a * Math.sign(cos) * Math.pow(Math.abs(cos), power);
+    let y = b * Math.sign(sin) * Math.pow(Math.abs(sin), power);
+    const innerness = -side * (x / a); // +1 at the nose side
+    const topLine = b * (1 - params.top * 1.38)
+      - params.topTilt * innerness * b * 0.46;
+    const bottomLine = -b * (1 - params.bottom * 1.38)
+      + params.curve * Math.pow(Math.cos((x / a) * Math.PI / 2), 1.5) * b * 0.62
+      + params.bottomTilt * innerness * b * 0.42;
+    y = Math.min(Math.max(y, Math.min(bottomLine, topLine)),
+      Math.max(bottomLine, topLine));
+    outline.push([x, y]);
+  }
+  positions[0] = 0;
+  positions[1] = outline.reduce((sum, pt) => sum + pt[1], 0) / outline.length;
+  positions[2] = 0;
+  outline.forEach(([x, y], i) => {
+    positions[(i + 1) * 3] = x;
+    positions[(i + 1) * 3 + 1] = y;
+    positions[(i + 1) * 3 + 2] = 0;
+  });
+  geometry.attributes.position.needsUpdate = true;
+  geometry.computeBoundingSphere();
+}
+
 // Original face details: arc/dot eyes, brows, nose and three mouth shapes.
 const eyes = [];
 const arcEyes = [];
 const dotEyes = [];
 const ringEyes = [];
+const roboEyes = [];
 const lowerLids = [];
 const eyeLashes = [];
 const lashMaterial = new THREE.MeshStandardMaterial({
@@ -299,6 +353,13 @@ const lowerLidMat = new THREE.MeshStandardMaterial({
   const dot = mesh(eye, new THREE.SphereGeometry(1, 16, 12),
     glow, 'EyeDot', [0, 0.02, 0], [0.068, 0.088, 0.03]);
   dot.visible = false;
+  const robo = new THREE.Mesh(makeRoboEyeGeometry(), glow.clone());
+  robo.name = 'RoboEyeSemplice';
+  robo.position.set(0, 0.02, 0.004);
+  robo.castShadow = false;
+  robo.visible = false;
+  eye.add(robo);
+  roboEyes.push(robo);
   // Donut eye for Con viso (Betty, 24 Dec 2026): regular luminous ring
   // with dark centre hole and a small pupil that travels with the gaze.
   // Concept like Orbit, geometry drawn for Robottino; Semplice keeps
@@ -451,6 +512,7 @@ const dolceLashMat = new THREE.MeshStandardMaterial({
   color: srgb('#241a16'), transparent: true, opacity: 0, roughness: 0.8
 });
 const dolceLids = [];
+const dolceLidFactors = [0, 0];
 const dolceIrisParts = [];
 const dolcePupilParts = [];
 const dolceHighlightParts = [];
@@ -484,8 +546,11 @@ function addSparkle(parent, x, y, z, size) {
   const lidGroup = new THREE.Group();
   lidGroup.name = side < 0 ? 'DolceLeftLid' : 'DolceRightLid';
   lidGroup.position.set(side * 0.30, -0.26, 0.165);
+  // Monster-style cut: lid surface is mask blue, so it cuts the eye
+  // fluidly instead of sitting on it as a pink cap (Betty NO to B).
   const lidMat = new THREE.MeshStandardMaterial({
-    color: srgb('#e79fbe'), roughness: 0.65, side: THREE.DoubleSide });
+    color: srgb('#1750d6'), emissive: srgb('#0b276e'),
+    emissiveIntensity: 0.9, roughness: 0.4, side: THREE.DoubleSide });
   const lidShape = new THREE.Shape();
   lidShape.moveTo(-0.176, 0);
   lidShape.absellipse(0, 0, 0.176, 0.185, Math.PI, 0, true);
@@ -499,7 +564,7 @@ function addSparkle(parent, x, y, z, size) {
     outlineMat, 'DolceUpperLidEdge', [0, 0.166, 0.006], [0.94, 0.08, 1]);
   upperEdge.castShadow = false;
   const foldMat = new THREE.MeshStandardMaterial({
-    color: srgb('#c96f98'), transparent: true, opacity: 0.5, roughness: 0.7 });
+    color: srgb('#f2c4d8'), transparent: true, opacity: 0.38, roughness: 0.7 });
   const fold1 = mesh(lidGroup,
     taperedTube(arcPoints(0.155, Math.PI * 1.08, Math.PI * 1.92, 24), 0.0032),
     foldMat, 'DolceLidFold', [0, 0.185, 0.007], [0.96, 0.10, 1]);
@@ -822,11 +887,27 @@ function applyPose(pose, time) {
     const dot = dotEyes[index];
     const ring = ringEyes[index];
     const useArc = ep.arc > 0.5;
-    arc.visible = useArc;
-    // Con viso: donut ring eyes. Semplice: original small dot eyes.
-    dot.visible = !useArc && maskType === 'classica';
+    // Semplice: RoboEyes-style cut-lid eyes for every emotion (happy
+    // crescent included), no brows/mouth/nose/lashes. Con viso keeps
+    // arc/donut eyes exactly as before.
+    const robo = roboEyes[index];
+    robo.visible = maskType === 'classica';
+    arc.visible = useArc && maskType !== 'classica';
+    dot.visible = false;
     ring.visible = !useArc && maskType === 'viso';
-    ring.userData.standaloneHighlight.visible = dot.visible;
+    ring.userData.standaloneHighlight.visible = false;
+    if (robo.visible) {
+      const sp = simpleEyeRenderParams(ep, pose[index === 0 ? 'browL' : 'browR'],
+        pose[index === 0 ? 'simpleEyeL' : 'simpleEyeR'],
+        // Blink/wink only: heaviness is added inside the params, so
+        // passing lidClosure would count it twice and shut sleepy eyes.
+        Math.max(blink, index === 0 ? winkL : winkR),
+        pose.eyelid.heaviness);
+      updateRoboEye(robo.geometry, sp, side);
+      robo.scale.set(sp.scaleX, sp.scaleY, 1);
+      robo.rotation.z = ep.tilt * side * 0.35;
+      robo.position.set(gazeX * 0.020, 0.02 + gazeY * 0.018, 0.004);
+    }
     arc.scale.set(ep.width, ep.height * openness, 1);
     arc.rotation.z = ep.tilt * side + ep.flip * Math.PI;
     dot.scale.set(0.070 * ep.width, 0.090 * ep.height * openness, 0.03);
@@ -923,9 +1004,12 @@ function applyPose(pose, time) {
     dolceEyes.forEach((eyeGroup, index) => {
       const ep = eyePoses[index];
       const openness = clamp(ep.open * (1 - Math.min(lidClosure[index], 0.78) * 0.9), 0.16, 1.45);
+      // Damped coverage factor (Monster concept): the lid glides
+      // toward its target instead of snapping with the pose.
+      dolceLidFactors[index] = dampFactor(dolceLidFactors[index],
+        Math.max(lidClosure[index], (1 - openness / 1.15) * 0.55), 0.30);
       const lidParams = dolceLidRenderParams(
-        Math.max(lidClosure[index], (1 - openness / 1.15) * 0.55),
-        pose.eyelid.heaviness);
+        dolceLidFactors[index], pose.eyelid.heaviness);
       // Upper lid only: as it lowers, the lower eye squashes slightly
       // upward to meet it (bottom rises, top stays), no lower lid.
       const squash = lidParams.lowerSquash;
