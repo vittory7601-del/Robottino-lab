@@ -45,3 +45,77 @@ Il motore emotivo deve essere indipendente dall'interfaccia e dall'IA. L'IA invi
 - Nessuna modifica a Robottino Adult.
 - Verificare licenze, provenienza e compatibilità prima di copiare codice o asset.
 - Non dichiarare test/build/dispositivi verificati se non sono stati realmente eseguiti.
+
+## Prima evoluzione implementata (24 dicembre 2026)
+
+Incremento sul branch `feature/maschera-rifatta`, senza merge e senza
+modifiche a Robottino Adult.
+
+### Mappa dei componenti (Fase A)
+Schema `FacePose` in `prototypes/maschera-espressioni/src/face-pose.js`,
+separato da rendering e UI. Canali indipendenti: occhi per lato (apertura,
+larghezza, altezza, inclinazione, posizione, arco/punto, ribaltamento),
+sguardo/pupille, iridi (dimensione/luminosità), palpebre (blink, wink,
+pesantezza), sopracciglia (altezza, inclinazione interno/esterno, curvatura,
+lunghezza, spessore, distanza dall'occhio), bocca (curvatura, apertura,
+larghezza, asimmetria, posizione, forma a O), guance (rossore/dimensione),
+naso (scala/inclinazione), testa (tilt, pitch, yaw, micro-bob/sway) e
+ampiezza di movimento. Canali non previsti da una modalità restano inerti
+(es. bocca in Semplice, iride fuori da Dolce): il catalogo resta unico.
+
+Sopracciglia anti-confusione: arco sottile affusolato, spessore massimo
+0,35 (frazione dell'altezza occhio), lunghezza massima 1,15, distanza
+minima dall'occhio garantita da clamp; mai ovali chiusi né punti.
+
+### Catalogo (Fase B)
+Neutro, Felice, Calmo, Sorpreso, Triste, le 24 emozioni Fase B (Gioia,
+Entusiasmo, Tenerezza, Affetto, Tristezza, Delusione, Rabbia, Frustrazione,
+Paura, Preoccupazione, Sorpresa, Meraviglia, Curiosità, Interesse,
+Confusione, Dubbio, Concentrazione, Pensiero, Noia, Sonnolenza, Orgoglio,
+Soddisfazione, Imbarazzo, Timidezza) come pose numeriche distinte con tempi
+(transizione, easing, intervallo blink), effetti ammessi e movimento.
+Ascolta e Parla sono azioni held sopra l'emozione di base. Sinonimi
+dichiarati (`EMOTION_SYNONYMS`) per il vocabolario della futura IA; la UI
+mostra solo i nomi canonici, raggruppati per famiglia.
+
+### Livelli e priorità
+1. Emozione di base persistente. 2. Azione held (Ascolta/Parla) composta
+sopra la base, bocca guidata dall'azione; Parla ha precedenza su Ascolta.
+3. Strati sempre attivi: blink con intervallo per emozione, sguardo
+lookAt limitato (segue puntatore/touch), overlay parlato, micro-movimenti.
+4. Effetti manga accanto al volto, massimo due contemporanei.
+
+### Intensità, miscela, transizioni
+Intensità 0-100% interpola neutro→posa su tutti i canali e scala
+dimensione/quantità degli effetti e ampiezza dei movimenti. Miscela di due
+pose con pesi normalizzati e clamp; regole anti-contraddizione: curvatura
+bocca e inclinazione interna sopracciglia seguono l'emozione dominante se
+i segni sono opposti, pesantezza palpebre prende il massimo, il resto è
+media pesata. Transizioni posa→posa con durata ed easing per emozione,
+ritorno al neutro incluso.
+
+### Effetti manga pilota
+Cuore, punto interrogativo, goccia di sudore (più lacrima, stellina, segno
+di rabbia, Z del sonno, puntini di pensiero) disegnati in proprio come SVG
+parametrici: ancora accanto al volto, dimensione, rotazione, velocità,
+durata, intensità, entrata/uscita. Nessuna emoji di sistema per i pilota,
+nessuna grafica copiata da Pinu-bot/Kaia/Orbit (concetti riscritti;
+licenze MIT/Apache-2.0 note nel passaggio di consegne).
+
+### Cosa resta rigido / limiti onesti
+- La geometria Three.js esistente consente variazioni di forma/posizione
+  per occhi, sopracciglia, bocca, guance, naso e testa, ma non palpebre
+  morfologiche vere, iridi a forma variabile o bocca articolata: apertura
+  e curvatura sono approssimate con scala/rotazione dei componenti attuali.
+- Alcuni effetti legacy restano glyph testuali (scintille, esclamazione,
+  linee di attenzione, fumetto): da ridisegnare in proprio nella libreria
+  manga completa (Fase C).
+- UI emozioni miste non esposta: la miscela esiste nel motore e nei test.
+- Contratto IA (Fase F) preparato come `resolveEmotionalState` validato
+  contro catalogo chiuso, non ancora collegato a un'IA.
+- Resa sul Galaxy A15 NON TESTATA.
+
+### Prossimi passi
+Fase C libreria manga completa e vignette; UI per emozioni miste (Fase E);
+palpebre/iridi morfologiche se la prova telefono lo richiede; contratto IA
+Fase F; confronto visivo diretto con la maschera originale.
