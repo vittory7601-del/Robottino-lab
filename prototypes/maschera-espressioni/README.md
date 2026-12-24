@@ -37,7 +37,12 @@ Prima evoluzione del motore emotivo (24 dicembre 2026):
   per aperture forti, passaggio continuo; bocca sempre interamente
   dentro la maschera, con margine verificato nei test; occhi con arco
   rastremato più sottile, riflesso, palpebra inferiore accennata e
-  micro-saccadi.
+  micro-saccadi;
+- ciglia piccole richieste da Betty (24 dicembre 2026): ciuffetti corti
+  rastremati agli angoli esterni, discreti a occhi aperti e leggibili a
+  occhi chiusi; Con viso discrete, Dolce leggermente più evidenti nel
+  colore dei capelli, Semplice senza ciglia; interruttore «Ciglia
+  piccole» attivo di default.
 
 Dettagli, livelli/priorità, regole di miscela e limiti:
 `../../decisions/sistema-emotivo-visivo.md`.
