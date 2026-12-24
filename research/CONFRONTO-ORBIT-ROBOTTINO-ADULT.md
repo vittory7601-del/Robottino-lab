@@ -2,7 +2,7 @@
 
 **Data dell'analisi:** 24 dicembre 2026  
 **Ambito:** lettura dei repository e dei sorgenti disponibili; non è stata eseguita una build, un test su telefono o una prova con ESP32.  
-**Scopo:** individuare componenti o idee riutilizzabili senza sostituire l'avatar 3D e senza introdurre costi, API key o invio di dati personali online.
+**Scopo:** individuare componenti o idee riutilizzabili per definire un nuovo progetto autonomo, che potrà combinare servizi cloud e modelli locali, mantenendo trasparenza su costi, API key e trattamento dei dati.
 
 ## 1. Sorgenti e fotografia dei repository
 
@@ -124,7 +124,7 @@ Orbit usa MediaPipe per creare vettori numerici dal volto, conservarli localment
 
 Orbit richiede una API key Gemini. La documentazione privacy spiega che durante le conversazioni l'audio e parte del contesto personale vengono inviati a Google. Anche se esiste un livello gratuito, rimane un servizio online con chiave e trattamento esterno dei dati.
 
-**Decisione:** escluso. Non copiare né collegare Gemini, non inserire API key e non usare il backend cloud di Orbit. La parte conversazionale di Robottino deve restare locale o essere valutata separatamente con criteri compatibili.
+**Decisione aggiornata:** Gemini Live e le API cloud sono ammessi in Robottino Lab. Orbit dimostra una possibile integrazione conversazionale cloud, ma il nuovo progetto dovrà gestire API key in modo sicuro, mostrare costi e quote, chiedere consenso prima dell'invio di audio o contesto e offrire una modalità alternativa quando il servizio non è disponibile. Non trasferire credenziali nel client pubblico o nel repository.
 
 ### H. Orbit Desk
 **Valore potenziale: basso per l'obiettivo attuale.**
@@ -153,7 +153,7 @@ Ordine consigliato, senza modificare Robottino Adult:
 | Wake word | **Ricerca separata**, priorità successiva |
 | Face tracking | **Possibile prototipo opt-in**, non continuo per default |
 | Riconoscimento persone | **Non integrare ora** |
-| Gemini Live / API key / invio cloud | **Escluso** |
+| Gemini Live / API key / invio cloud | **Ammesso nel nuovo progetto, con controllo costi e privacy** |
 | Orbit Desk | **Rimandato** |
 
 ## 6. Limiti di questo audit
@@ -176,3 +176,29 @@ Ordine consigliato, senza modificare Robottino Adult:
 
 ---
 **Stato:** primo confronto documentale completato. Prototipi e integrazioni non avviati.
+
+
+## 8. Correzione della direzione del progetto: Robottino Lab autonomo
+
+La direzione iniziale descritta nella prima versione di questo audit è stata superata da una decisione successiva di Betty.
+
+**Robottino Lab non è un semplice laboratorio per trasferire componenti in Robottino Adult. È un nuovo progetto autonomo**, con architettura e roadmap proprie. Robottino Adult e Orbit sono due fonti da cui valutare e selezionare idee o componenti, non il perimetro del nuovo prodotto.
+
+### Nuovi requisiti ammessi
+- Gemini, incluse le API e le funzioni multimodali/vocali, sono ammessi.
+- Sono ammessi altri servizi e API cloud, anche a pagamento.
+- Sono ammessi modelli locali e soluzioni ibride cloud + locale.
+- Ogni provider va valutato per qualità, latenza, disponibilità, quote, prezzo, fatturazione e condizioni d'uso.
+- Prima di inviare audio, immagini o dati personali a un servizio cloud, l'interfaccia deve spiegare cosa viene inviato e consentire di scegliere/disattivare tale funzione.
+- Le API key non devono essere inserite nel codice client pubblico né committate nel repository. La gestione delle credenziali dovrà essere progettata in base alla piattaforma scelta.
+- Il progetto dovrà prevedere un comportamento degradato o alternativo quando Internet o il provider cloud non sono disponibili.
+
+### Impatto sul confronto con Orbit
+Gemini Live non è più escluso per principio. È un candidato da valutare come possibile motore conversazionale cloud, confrontandolo con alternative e con un eventuale motore locale. La scelta non è ancora stata fatta e nessuna API è stata attivata.
+
+### Prossimo lavoro di ricerca
+1. Definire le funzioni del nuovo assistente e i dispositivi su cui dovrà funzionare.
+2. Confrontare Gemini Live/API Gemini con alternative cloud e locali, inclusi prezzi e limiti aggiornati.
+3. Disegnare un'architettura modulare per cervello, voce, memoria, avatar e corpo fisico.
+4. Valutare Orbit per il corpo fisico e Robottino Adult per i componenti 3D/memoria/interazione.
+5. Presentare una proposta tecnica prima di implementare l'app.
