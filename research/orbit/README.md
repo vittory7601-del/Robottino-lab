@@ -17,7 +17,7 @@ Sintesi:
 - La parte più interessante da studiare è il protocollo BLE per una futura testa fisica.
 - Le idee di pose ed espressività possono ispirare il comportamento, ma il motore Kotlin di Orbit non è direttamente portabile nel progetto web.
 - Gli occhi 2D non devono sostituire l'avatar 3D di Robottino Adult.
-- Gemini Live è escluso: richiede API key e invia audio/contesto a Google.
+- Gemini Live e le API cloud sono opzioni ammesse per il nuovo progetto; prima di abilitarle occorre stimare costi, quote e dati inviati al fornitore.
 - Wake word e face tracking richiedono prototipi separati, verifiche offline e controlli privacy.
 - Riconoscimento persone e Orbit Desk non sono prioritari.
 
@@ -27,4 +27,4 @@ Per ogni componente annotare: funzione, file sorgenti rilevanti, dipendenze, har
 
 ## Stato
 
-Primo confronto documentale completato il 24 dicembre 2026. Nessun test hardware o build eseguiti; nessun codice Orbit copiato.
+Primo confronto documentale completato il 24 dicembre 2026. Nessun test hardware o build eseguiti; nessun codice Orbit copiato. Orbit è una fonte di riferimento per il nuovo progetto autonomo Robottino Lab.
