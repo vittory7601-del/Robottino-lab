@@ -91,6 +91,8 @@ camera.position.set(0, 0.02, 4.65);
 camera.lookAt(0, -0.19, 0.16);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+// Dolce eyelids: 3D clip plane, upper only (Betty choice A, 24 Dec 2026).
+renderer.localClippingEnabled = true;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
 renderer.setClearColor(0x000000, 0);
 renderer.outputEncoding = THREE.sRGBEncoding;
@@ -512,30 +514,38 @@ const dolceLashMat = new THREE.MeshStandardMaterial({
   color: srgb('#241a16'), transparent: true, opacity: 0, roughness: 0.8
 });
 const dolceLids = [];
+const dolceClipPlanes = [new THREE.Plane(new THREE.Vector3(0,-1,0), 10), new THREE.Plane(new THREE.Vector3(0,-1,0), 10)];
+const dolceEyeClipMats = [[], []];
 const dolceLidFactors = [0, 0];
 const dolceIrisParts = [];
 const dolcePupilParts = [];
 const dolceHighlightParts = [];
-function addSparkle(parent, x, y, z, size) {
+function addSparkle(parent, x, y, z, size, mat = sparkleMat) {
   const star = new THREE.Group();
   star.position.set(x, y, z);
-  mesh(star, new THREE.SphereGeometry(1, 12, 10), sparkleMat, 'SparkleV', [0, 0, 0], [0.16 * size, 0.55 * size, 0.10 * size]);
-  mesh(star, new THREE.SphereGeometry(1, 12, 10), sparkleMat, 'SparkleH', [0, 0, 0], [0.55 * size, 0.16 * size, 0.10 * size]);
+  mesh(star, new THREE.SphereGeometry(1, 12, 10), mat, 'SparkleV', [0, 0, 0], [0.16 * size, 0.55 * size, 0.10 * size]);
+  mesh(star, new THREE.SphereGeometry(1, 12, 10), mat, 'SparkleH', [0, 0, 0], [0.55 * size, 0.16 * size, 0.10 * size]);
   parent.add(star);
 }
-[-1, 1].forEach(side => {
+[-1, 1].forEach((side, eyeIndex) => {
   const eye = new THREE.Group();
   eye.position.set(side * 0.30, -0.26, 0);
   const sphere = new THREE.SphereGeometry(1, 20, 16);
-  mesh(eye, sphere, outlineMat, 'DolceEyeOutline', [0, 0, 0.082], [0.176, 0.186, 0.026]);
-  mesh(eye, sphere, whiteMat, 'DolceEyeWhite', [0, 0, 0.092], [0.164, 0.174, 0.028]);
-  dolceIrisParts.push(mesh(eye, sphere, irisMat, 'DolceIris', [0, -0.005, 0.110], [0.122, 0.132, 0.030]));
-  dolcePupilParts.push(mesh(eye, sphere, pupilMat, 'DolcePupil', [0, -0.005, 0.128], [0.060, 0.066, 0.028]));
-  const highlight = new THREE.MeshStandardMaterial({ color: srgb('#ffffff'), emissive: srgb('#ffffff'), emissiveIntensity: 0.6 });
+  // Cloned materials clipped by this eye's upper plane only.
+  const clipMat = base => { const m = base.clone(); m.clippingPlanes = [dolceClipPlanes[eyeIndex]]; m.clipShadows = true; dolceEyeClipMats[eyeIndex].push(m); return m; };
+  const eyeOutlineMat = clipMat(outlineMat);
+  const eyeWhiteMat = clipMat(whiteMat);
+  const eyeIrisMat = clipMat(irisMat); eyeIrisMat.userData.isIris = true;
+  const eyePupilMat = clipMat(pupilMat);
+  mesh(eye, sphere, eyeOutlineMat, 'DolceEyeOutline', [0, 0, 0.082], [0.176, 0.186, 0.026]);
+  mesh(eye, sphere, eyeWhiteMat, 'DolceEyeWhite', [0, 0, 0.092], [0.164, 0.174, 0.028]);
+  dolceIrisParts.push(mesh(eye, sphere, eyeIrisMat, 'DolceIris', [0, -0.005, 0.110], [0.122, 0.132, 0.030]));
+  dolcePupilParts.push(mesh(eye, sphere, eyePupilMat, 'DolcePupil', [0, -0.005, 0.128], [0.060, 0.066, 0.028]));
+  const highlight = clipMat(new THREE.MeshStandardMaterial({ color: srgb('#ffffff'), emissive: srgb('#ffffff'), emissiveIntensity: 0.6 }));
   dolceHighlightParts.push(mesh(eye, sphere, highlight, 'DolceEyeHighlight', [-0.040, 0.050, 0.142], [0.034, 0.034, 0.012]));
   dolceHighlightParts.push(mesh(eye, sphere, highlight, 'DolceEyeHighlight2', [0.045, -0.055, 0.140], [0.019, 0.019, 0.010]));
-  addSparkle(eye, 0.035, 0.030, 0.148, 0.085);
-  addSparkle(eye, -0.055, -0.060, 0.146, 0.055);
+  addSparkle(eye, 0.035, 0.030, 0.148, 0.085, clipMat(sparkleMat));
+  addSparkle(eye, -0.055, -0.060, 0.146, 0.055, clipMat(sparkleMat));
   dolceFace.add(eye);
   dolceEyes.push(eye);
   // Dolce upper eyelid only (Betty, 24 Dec 2026, variant B "piega
@@ -574,6 +584,8 @@ function addSparkle(parent, x, y, z, size) {
     foldMat, 'DolceLidFold2', [0, 0.200, 0.007], [0.88, 0.10, 1]);
   fold2.castShadow = false;
   lidGroup.userData = { upperLid, upperEdge, fold1, fold2, foldMat };
+  // Legacy lid meshes hidden, kept in graph for instant rollback.
+  lidGroup.visible = false;
   dolceFace.add(lidGroup);
   dolceLids.push(lidGroup);
 });
@@ -1019,6 +1031,16 @@ function applyPose(pose, time) {
       eyeGroup.scale.set(clamp(ep.width, 0.6, 1.35),
         clamp(ep.height * (1 - squash * 0.55
           - Math.max(0, 1 - openness) * 0.10), 0.30, 1.45), 1);
+      // Clip plane in world space following the eye/head: keep below
+      // planeY, interpolated open 0.17 -> closed -0.13 by coverage.
+      eyeGroup.updateWorldMatrix(true, false);
+      const eyeWorld = new THREE.Vector3();
+      eyeGroup.getWorldPosition(eyeWorld);
+      const planeLocalY = 0.17 + (-0.13 - 0.17) * clamp((lidParams.upperCoverage - 0.06) / 0.76, 0, 1);
+      const planePoint = eyeGroup.localToWorld(new THREE.Vector3(0, planeLocalY, 0));
+      const planeNormal = new THREE.Vector3(0, -1, 0).transformDirection(eyeGroup.matrixWorld).negate().negate();
+      dolceClipPlanes[index].setFromNormalAndCoplanarPoint(planeNormal, planePoint);
+      dolceEyeClipMats[index].forEach(m => { if (m.userData.isIris) m.emissiveIntensity = 0.35 * pose.iris.brightness * lidParams.irisDim; });
       const lidGroup = dolceLids[index];
       lidGroup.position.set((index === 0 ? -1 : 1) * 0.30 + ep.x * 0.04,
         -0.26 + ep.y * 0.04, 0.165);
