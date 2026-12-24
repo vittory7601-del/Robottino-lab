@@ -32,6 +32,30 @@
         <button type="button" data-mask="viso" class="active">Con viso</button>
         <button type="button" data-mask="dolce">Dolce</button>
       </div>
+      <div id="dolce-options" class="dolce-options" hidden>
+        <label class="option-label">Colore occhi</label>
+        <div class="choice-row" id="iris-options">
+          <button type="button" data-iris="#2563eb" class="active">Blu</button>
+          <button type="button" data-iris="#7c4a21">Marrone</button>
+          <button type="button" data-iris="#22a06b">Verde</button>
+        </div>
+        <label class="option-label">Colore capelli</label>
+        <div class="choice-row" id="hair-options">
+          <button type="button" data-hair="#241a16" class="active">Nero</button>
+          <button type="button" data-hair="#6b3f22">Castano</button>
+          <button type="button" data-hair="#e8c268">Biondo</button>
+          <button type="button" data-hair="#f472b6">Rosa</button>
+          <button type="button" data-hair="#ef4444">Rosso</button>
+          <button type="button" data-hair="#38bdf8">Azzurro</button>
+          <input type="color" id="hair-color" value="#241a16" aria-label="Colore capelli personalizzato">
+        </div>
+        <label class="option-label">Bocca</label>
+        <div class="choice-row" id="mouth-options">
+          <button type="button" data-mouth="cuoricino">Cuoricino</button>
+          <button type="button" data-mouth="sorrisetto" class="active">Sorrisetto</button>
+          <button type="button" data-mouth="gattino">Gattino</button>
+        </div>
+      </div>
     </section>
 
     <section class="controls" aria-labelledby="expression-heading">
