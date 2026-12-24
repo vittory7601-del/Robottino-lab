@@ -44,9 +44,10 @@ Prima evoluzione del motore emotivo (24 dicembre 2026):
   colore dei capelli, Semplice senza ciglia; interruttore «Ciglia
   piccole» attivo di default;
 - correzioni Betty (24 dicembre 2026): Dolce con sopracciglia piccole
-  sottili animate e palpebra solo sopra, piega anime sottile rosa
-  chiarissimo con doppia piega leggera (variante B), niente calotta
-  sotto; chiudendosi il basso occhio schiaccia leggermente; Con viso
+  sottili animate; palpebra solo sopra (le varianti calotte rosa,
+  piega anime B e taglio Adafruit Monster sono state bocciate e
+  sostituite dal clip plane qui sotto); chiudendosi il basso occhio
+  schiaccia leggermente; Con viso
   con occhi a ciambella (anelli
   luminosi con foro scuro e pupilla che segue lo sguardo, concetto come
   Orbit, geometria propria); naso piccolo e triangolare in Con viso e
@@ -59,10 +60,21 @@ Prima evoluzione del motore emotivo (24 dicembre 2026):
   interno basso, Triste diagonale opposta, Sonnolenza taglio
   orizzontale, Sorpresa più grandi e rotondi, Curiosità asimmetrica,
   blink a linea. Semplice resta senza sopracciglia, bocca, naso e
-  ciglia. Palpebre Dolce con fattori di copertura smorzati stile
-  Adafruit Monster Eyes (MIT, solo concetto): superficie blu maschera
-  che taglia l'occhio, solo sopra delicata con piega sottile, fattore
-  sotto solo interno come schiacciamento leggero.
+  ciglia. Semplice non bocciata da Betty (24 dicembre 2026): tenere
+  com'è finché non dice altro.
+- **Dolce palpebre clip plane 3D solo superiore** (scelta di Betty,
+  **OK sul telefono Galaxy A15 il 24 dicembre 2026**): dopo i NO a
+  calotte rosa, piega anime sottile (variante B) e taglio stile
+  Adafruit Monster, le palpebre Dolce sono un piano di clipping 3D per
+  occhio (`dolceClipPlanes`, normale (0,-1,0)) che taglia pulito
+  l'occhio dall'alto, senza mesh rosa né calotte. Quota interpolata da
+  openY 0.17 (aperto) a closedY -0.13 (chiuso) secondo
+  `upperCoverage`, piano ricalcolato ogni frame in spazio mondo (segue
+  la testa), materiali occhio clonati per occhio con `clippingPlanes`,
+  schiacciamento leggero del basso occhio conservato. Le mesh legacy
+  delle palpebre restano nel grafo con `visible = false` per rollback
+  immediato. Con viso resta con occhi a ciambella e naso piccolo
+  triangolare; bocca A+B sempre interamente dentro la maschera.
 
 Dettagli, livelli/priorità, regole di miscela e limiti:
 `../../decisions/sistema-emotivo-visivo.md`.
@@ -99,5 +111,7 @@ a servizi esterni. I test usano `node --test`, senza dipendenze aggiuntive.
   sono ancora nella geometria: apertura/curvatura sono approssimate.
 - Alcuni effetti legacy restano glyph testuali, da ridisegnare in Fase C.
 - UI per emozioni miste non esposta; miscela presente nel motore/test.
-- Build, test unitari e screenshot headless eseguiti; resa sul Galaxy A15
-  **NON TESTATA** finché Betty non prova sul telefono.
+- Build, test unitari e screenshot headless eseguiti. Clip plane Dolce
+  provato da Betty sul Galaxy A15 con **OK** (24 dicembre 2026); resa
+  generale, fluidità e touch restano da verificare voce per voce sul
+  telefono.
