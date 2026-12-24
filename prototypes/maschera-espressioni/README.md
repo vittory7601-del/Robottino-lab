@@ -50,7 +50,19 @@ Prima evoluzione del motore emotivo (24 dicembre 2026):
   con occhi a ciambella (anelli
   luminosi con foro scuro e pupilla che segue lo sguardo, concetto come
   Orbit, geometria propria); naso piccolo e triangolare in Con viso e
-  Dolce, Semplice invariata.
+  Dolce.
+- **Semplice occhi RoboEyes** (Betty, 24 dicembre 2026): occhi
+  luminosi a rettangolo arrotondato con palpebre come tagli angolati
+  sulla forma dell'occhio, concetto ispirato a FluxGarage RoboEyes
+  (GPL-3.0: solo concetto, nessuna copia di codice/asset, geometria
+  propria). Felice mezzaluna dal taglio basso curvo, Rabbia diagonale
+  interno basso, Triste diagonale opposta, Sonnolenza taglio
+  orizzontale, Sorpresa più grandi e rotondi, Curiosità asimmetrica,
+  blink a linea. Semplice resta senza sopracciglia, bocca, naso e
+  ciglia. Palpebre Dolce con fattori di copertura smorzati stile
+  Adafruit Monster Eyes (MIT, solo concetto): superficie blu maschera
+  che taglia l'occhio, solo sopra delicata con piega sottile, fattore
+  sotto solo interno come schiacciamento leggero.
 
 Dettagli, livelli/priorità, regole di miscela e limiti:
 `../../decisions/sistema-emotivo-visivo.md`.
