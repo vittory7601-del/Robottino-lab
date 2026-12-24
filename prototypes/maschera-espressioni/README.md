@@ -42,7 +42,13 @@ Prima evoluzione del motore emotivo (24 dicembre 2026):
   rastremati agli angoli esterni, discreti a occhi aperti e leggibili a
   occhi chiusi; Con viso discrete, Dolce leggermente più evidenti nel
   colore dei capelli, Semplice senza ciglia; interruttore «Ciglia
-  piccole» attivo di default.
+  piccole» attivo di default;
+- correzioni Betty (24 dicembre 2026): Dolce con sopracciglia piccole
+  sottili animate e palpebre superiori/inferiori animate con blink,
+  wink, pesantezza ed emozioni; Con viso con occhi a ciambella (anelli
+  luminosi con foro scuro e pupilla che segue lo sguardo, concetto come
+  Orbit, geometria propria); naso piccolo e triangolare in Con viso e
+  Dolce, Semplice invariata.
 
 Dettagli, livelli/priorità, regole di miscela e limiti:
 `../../decisions/sistema-emotivo-visivo.md`.
