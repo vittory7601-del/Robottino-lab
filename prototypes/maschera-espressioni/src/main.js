@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createEmotionalIntent, resolveEmotionalIntent, EMOTION_CATALOG } from './emotion-engine.js';
 import {
   NEUTRAL_POSE, createTransition, sampleTransition, isTransitionDone,
-  blinkEnvelope, nextBlinkDelay, clampGaze, clamp
+  blinkEnvelope, nextBlinkDelay, clampGaze, clamp, mouthRenderParams
 } from './face-pose.js';
 import './style.css';
 
@@ -182,6 +182,44 @@ const glow = new THREE.MeshStandardMaterial({
   emissiveIntensity: 1.35, metalness: 0, roughness: 0.3
 });
 
+
+// Tapered tube along a flat curve: ends thin out instead of cut-off caps.
+// Used for eye arcs, the A smile and the D outline (Betty A+B, 24 Dec 2026).
+function taperedTube(points, radius, { closed = false, taper = 0.22, radial = 8 } = {}) {
+  const positions = [], normals = [], indices = [];
+  const n = points.length;
+  for (let i = 0; i < n; i += 1) {
+    const prev = points[(i - 1 + n) % n], next = points[(i + 1) % n];
+    const tx = next.x - prev.x, ty = next.y - prev.y;
+    const tl = Math.hypot(tx, ty) || 1;
+    const nx = -ty / tl, ny = tx / tl;
+    const endFade = closed ? 1 : Math.min(1, Math.min(i, n - 1 - i) / 3);
+    const r = radius * (taper + (1 - taper) * endFade);
+    for (let j = 0; j <= radial; j += 1) {
+      const a = (j / radial) * Math.PI * 2;
+      const ox = nx * Math.cos(a), oy = ny * Math.cos(a), oz = Math.sin(a);
+      positions.push(points[i].x + ox * r, points[i].y + oy * r, points[i].z + oz * r);
+      normals.push(ox, oy, oz);
+    }
+  }
+  const rings = closed ? n : n - 1;
+  for (let i = 0; i < rings; i += 1) {
+    const a = i * (radial + 1), b = ((i + 1) % n) * (radial + 1);
+    for (let j = 0; j < radial; j += 1) {
+      indices.push(a + j, b + j, a + j + 1, b + j, b + j + 1, a + j + 1);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geometry.setIndex(indices);
+  return geometry;
+}
+const arcPoints = (radius, from, to, steps = 24) => Array.from({ length: steps + 1 }, (_, i) => {
+  const a = from + (to - from) * (i / steps);
+  return new THREE.Vector3(Math.cos(a) * radius, Math.sin(a) * radius, 0);
+});
+
 // Original head frame: rounded shell with a front opening for the inset plate.
 const headShape = roundedRect(1.41, 1.01, 0.325);
 headShape.holes.push(roundedRectPath(1.38, 0.84, 0.30, 0, -0.07));
@@ -212,17 +250,34 @@ mesh(head, lipGeometry, rimMaterial, 'MaskSetting', [0, -0.24, 0.4016]);
 const eyes = [];
 const arcEyes = [];
 const dotEyes = [];
+const lowerLids = [];
+const eyeHighlightMat = new THREE.MeshStandardMaterial({
+  color: srgb('#ffffff'), emissive: srgb('#ffffff'), emissiveIntensity: 0.85, roughness: 0.25
+});
+const lowerLidMat = new THREE.MeshStandardMaterial({
+  color: srgb('#b9eaff'), emissive: srgb('#397fa8'), emissiveIntensity: 0.22,
+  transparent: true, opacity: 0.18, roughness: 0.5
+});
 [-1, 1].forEach((side, index) => {
   const eye = new THREE.Group();
   eye.name = index === 0 ? 'LeftEye' : 'RightEye';
   eye.position.set(side * 0.30, -0.26, 0.3749);
-  const arc = mesh(eye, new THREE.TorusGeometry(0.14, 0.033, 10, 28, Math.PI),
+  // Slightly thinner arc with tapered ends (was torus tube 0.033).
+  const arc = mesh(eye, taperedTube(arcPoints(0.14, 0, Math.PI), 0.027),
     glow, 'EyeArc', [0, -0.05, 0]);
   const dot = mesh(eye, new THREE.SphereGeometry(1, 16, 12),
-    glow, 'EyeDot', [0, 0.02, 0], [0.070, 0.090, 0.03]);
+    glow, 'EyeDot', [0, 0.02, 0], [0.068, 0.088, 0.03]);
   dot.visible = false;
+  const highlight = mesh(eye, new THREE.SphereGeometry(1, 12, 10), eyeHighlightMat,
+    'EyeHighlight', [-0.026, 0.052, 0.028], [0.016, 0.016, 0.010]);
+  highlight.castShadow = false;
+  // Faint lower-lid hint under the eye; opacity follows heaviness/calm.
+  const lid = mesh(eye, taperedTube(arcPoints(0.105, Math.PI * 1.18, Math.PI * 1.82, 16), 0.0075),
+    lowerLidMat.clone(), 'LowerLid', [0, 0.015, -0.004]);
+  lid.castShadow = false;
   arcEyes.push(arc);
   dotEyes.push(dot);
+  lowerLids.push(lid);
   eyes.push(eye);
   head.add(eye);
 });
@@ -257,15 +312,49 @@ const cheekMaterial = new THREE.MeshStandardMaterial({
 const cheeks = [-1, 1].map(side => mesh(face, new THREE.SphereGeometry(1, 16, 12),
   cheekMaterial, side < 0 ? 'LeftCheek' : 'RightCheek',
   [side * 0.44, -0.43, 0.372], [0.105, 0.058, 0.014]));
-const mouth = mesh(face, new THREE.TorusGeometry(0.125, 0.028, 10, 28, Math.PI),
-  glow, 'Mouth', [0, -0.455, 0.3749], [1, 0.8, 1]);
-mouth.rotation.z = Math.PI;
-const mouthOpen = mesh(face, new THREE.SphereGeometry(1, 16, 12), glow,
-  'MouthOpen', [0, -0.475, 0.3749], [0.055, 0.075, 0.025]);
-mouthOpen.visible = false;
-const mouthO = mesh(face, new THREE.TorusGeometry(0.045, 0.024, 10, 24), glow,
-  'MouthO', [0, -0.475, 0.3749], [1, 1.15, 1]);
-mouthO.visible = false;
+// Mouth A+B (Betty, 24 Dec 2026): A = small thin luminous smile arc,
+// subordinate to the eyes; B = soft D with dark interior, thin outline and
+// pink tongue, only for strong openings. Cross-fade is continuous via
+// mouthRenderParams(); O is a thin outline ring with dark interior.
+const mouthGroup = new THREE.Group();
+mouthGroup.name = 'MouthAB';
+mouthGroup.position.set(0, -0.448, 0.3749);
+face.add(mouthGroup);
+const mouthArcMat = glow.clone(); mouthArcMat.transparent = true;
+const mouthArc = mesh(mouthGroup,
+  taperedTube(arcPoints(0.080, Math.PI, Math.PI * 2), 0.013),
+  mouthArcMat, 'MouthArcA', [0, 0.012, 0]);
+mouthArc.castShadow = false;
+const mouthDarkMat = new THREE.MeshStandardMaterial({
+  color: srgb('#07182e'), roughness: 0.55, transparent: true, opacity: 0
+});
+const dShape = new THREE.Shape();
+dShape.moveTo(-0.095, 0.008);
+dShape.quadraticCurveTo(0, 0.014, 0.095, 0.008);
+dShape.bezierCurveTo(0.092, -0.045, 0.050, -0.085, 0, -0.085);
+dShape.bezierCurveTo(-0.050, -0.085, -0.092, -0.045, -0.095, 0.008);
+const mouthD = mesh(mouthGroup, new THREE.ShapeGeometry(dShape, 24),
+  mouthDarkMat, 'MouthDInterior', [0, 0.012, -0.002]);
+mouthD.castShadow = false;
+const mouthOutlineMat = glow.clone(); mouthOutlineMat.transparent = true; mouthOutlineMat.opacity = 0;
+const dOutlinePoints = dShape.getPoints(36).map(pt => new THREE.Vector3(pt.x, pt.y, 0.004));
+const mouthDOutline = mesh(mouthGroup,
+  taperedTube(dOutlinePoints, 0.0095, { closed: true, taper: 1 }),
+  mouthOutlineMat, 'MouthDOutline', [0, 0.012, 0]);
+mouthDOutline.castShadow = false;
+const tongueMat = new THREE.MeshStandardMaterial({
+  color: srgb('#f49ac1'), roughness: 0.55, transparent: true, opacity: 0
+});
+const mouthTongue = mesh(mouthGroup, new THREE.SphereGeometry(1, 16, 12),
+  tongueMat, 'MouthTongue', [0, -0.052, 0.002], [0.042, 0.020, 0.010]);
+mouthTongue.castShadow = false;
+const mouthOMat = glow.clone(); mouthOMat.transparent = true; mouthOMat.opacity = 0;
+const mouthO = mesh(mouthGroup, new THREE.TorusGeometry(0.033, 0.011, 10, 28),
+  mouthOMat, 'MouthO', [0, -0.018, 0.002], [1, 1.25, 1]);
+mouthO.castShadow = false;
+const mouthOInterior = mesh(mouthGroup, new THREE.CircleGeometry(0.030, 24),
+  mouthDarkMat, 'MouthOInterior', [0, -0.018, -0.001], [1, 1.25, 1]);
+mouthOInterior.castShadow = false;
 head.add(face);
 
 // Modalità Dolce: geometria ricostruita dai componenti della scheda originale v23.
@@ -329,11 +418,11 @@ const dolceNose = mesh(dolceFace, new THREE.SphereGeometry(1, 16, 12), pinkMat, 
   [0, -0.380, 0.100], [0.022, 0.028, 0.020]);
 const dolceMouth = new THREE.Group();
 dolceMouth.name = 'DolceMouth';
-dolceMouth.position.set(0, -0.475, 0);
+dolceMouth.position.set(0, -0.452, 0);
 const dolceSmileGroup = new THREE.Group();
 dolceSmileGroup.name = 'DolceMouthSorrisetto';
 const dolceSmile = mesh(dolceSmileGroup,
-  new THREE.TorusGeometry(0.055, 0.016, 10, 28, Math.PI), outlineMat,
+  new THREE.TorusGeometry(0.050, 0.011, 10, 28, Math.PI), outlineMat,
   'DolceSmile', [0, 0.010, 0.100], [1, 0.85, 1]);
 dolceSmile.rotation.z = Math.PI;
 dolceMouth.add(dolceSmileGroup);
@@ -347,12 +436,12 @@ heartShape.bezierCurveTo(0.055, 0.065, 0.075, 0.010, 0, -0.045);
 const heartGroup = new THREE.Group();
 heartGroup.name = 'DolceMouthCuoricino';
 mesh(heartGroup, new THREE.ShapeGeometry(heartShape, 24), outlineMat,
-  'DolceHeartOutline', [0, -0.005, 0.096], [1.22, 1.22, 1]);
+  'DolceHeartOutline', [0, -0.005, 0.096], [1.10, 1.10, 1]);
 const heartMat = new THREE.MeshStandardMaterial({
   color: srgb('#f472b6'), roughness: 0.45, metalness: 0
 });
 mesh(heartGroup, new THREE.ShapeGeometry(heartShape, 24), heartMat,
-  'DolceHeart', [0, -0.005, 0.102]);
+  'DolceHeart', [0, -0.005, 0.102], [0.92, 0.92, 1]);
 heartGroup.visible = false;
 dolceMouth.add(heartGroup);
 
@@ -360,7 +449,7 @@ const catGroup = new THREE.Group();
 catGroup.name = 'DolceMouthGattino';
 [-1, 1].forEach(side => {
   const arc = mesh(catGroup,
-    new THREE.TorusGeometry(0.038, 0.014, 10, 24, Math.PI), outlineMat,
+    new THREE.TorusGeometry(0.034, 0.010, 10, 24, Math.PI), outlineMat,
     side < 0 ? 'DolceCatArcLeft' : 'DolceCatArcRight',
     [side * 0.038, 0.012, 0.100], [1, 0.9, 1]);
   arc.rotation.z = Math.PI;
@@ -506,6 +595,7 @@ let blinkStartedAt = -1;
 let winkSide = 0;
 let winkStartedAt = -1;
 const gazeTarget = { x: 0, y: 0 };
+const saccade = { x: 0, y: 0, tx: 0, ty: 0, nextAt: 0 };
 const gazeCurrent = { x: 0, y: 0 };
 function lookAt(x, y) {
   const target = clampGaze(x, y);
@@ -538,8 +628,17 @@ function applyPose(pose, time) {
   }
   gazeCurrent.x += (gazeTarget.x - gazeCurrent.x) * 0.12;
   gazeCurrent.y += (gazeTarget.y - gazeCurrent.y) * 0.12;
-  const gazeX = clamp(pose.gaze.x + gazeCurrent.x, -1, 1);
-  const gazeY = clamp(pose.gaze.y + gazeCurrent.y, -1, 1);
+  // Micro-saccades: tiny gaze jumps with a soft return, off if reduced motion.
+  if (!reducedMotion && now >= saccade.nextAt) {
+    saccade.tx = (Math.random() - 0.5) * 0.16;
+    saccade.ty = (Math.random() - 0.5) * 0.10;
+    saccade.nextAt = now + 900 + Math.random() * 1600;
+  }
+  saccade.x += (saccade.tx - saccade.x) * 0.35;
+  saccade.y += (saccade.ty - saccade.y) * 0.35;
+  saccade.tx *= 0.985; saccade.ty *= 0.985;
+  const gazeX = clamp(pose.gaze.x + gazeCurrent.x + saccade.x, -1, 1);
+  const gazeY = clamp(pose.gaze.y + gazeCurrent.y + saccade.y, -1, 1);
   const speaking = heldAction === 'parla';
   const speakWave = speaking && !reducedMotion
     ? 0.5 + 0.5 * Math.sin(time * 8.5) * Math.sin(time * 3.1 + 1.3) : 0;
@@ -564,6 +663,10 @@ function applyPose(pose, time) {
     dot.scale.set(0.070 * ep.width, 0.090 * ep.height * openness, 0.03);
     dot.rotation.z = ep.tilt * side;
     dot.position.set(gazeX * 0.022, 0.02 + gazeY * 0.02, 0);
+    const lid = lowerLids[index];
+    lid.material.opacity = 0.05 + pose.eyelid.heaviness * 0.38 + (1 - openness) * 0.10;
+    lid.scale.set(ep.width, Math.max(0.35, ep.height * openness), 1);
+    lid.visible = maskType !== 'classica';
   });
 
   const browPoses = [pose.browL, pose.browR];
@@ -584,23 +687,40 @@ function applyPose(pose, time) {
 
   const mp = pose.mouth;
   const openAmount = clamp(mp.open + (speaking ? speakWave * 0.45 : 0), 0, 1);
-  const showO = mp.oShape > 0.5;
-  const showOpen = !showO && openAmount > 0.35;
-  mouth.visible = !showO && !showOpen;
-  mouth.rotation.z = (mp.curve < 0 ? 0 : Math.PI) + mp.asymmetry * 0.18;
-  mouth.scale.set(Math.max(0.25, mp.width), 0.8 * (0.35 + Math.abs(mp.curve) * 0.75), 1);
-  mouth.position.set(mp.asymmetry * 0.02, -0.475 + mp.y * 0.035 + Math.abs(mp.curve) * 0.012, 0.3749);
-  mouthO.visible = showO;
-  mouthO.scale.set(Math.max(0.85, mp.width * 1.5), 1.15 * (0.7 + openAmount * 0.55), 1);
-  mouthOpen.visible = showOpen;
-  if (showOpen) {
-    mouthOpen.scale.set(0.075 * Math.max(0.7, mp.width), 0.025 + 0.065 * openAmount, 0.025);
-  }
+  const mr = mouthRenderParams(mp, openAmount);
+  mouthGroup.position.set(mr.asymmetry * 0.016,
+    -0.448 + mr.yOffset, 0.3749);
+  mouthGroup.rotation.z = mr.asymmetry * 0.14;
+  // A: thin smile arc; depth follows |curve|, sign flips smile/frown
+  // continuously through a flat line (negative scale mirrors the arc).
+  mouthArc.visible = mr.arcAmount > 0.01;
+  mouthArcMat.opacity = mr.arcAmount;
+  mouthArc.scale.set(mr.width * (1 - mr.oAmount * 0.35),
+    (mr.curve < 0 ? -1 : 1) * mr.arcDepth, 1);
+  // B: soft D only for strong openings, cross-faded by dAmount.
+  const dScaleY = 0.55 + mr.open * 0.60;
+  mouthD.visible = mr.dAmount > 0.01 || mr.oAmount > 0.01;
+  mouthD.scale.set(mr.width, dScaleY, 1);
+  mouthDOutline.visible = mr.dAmount > 0.01;
+  mouthDOutline.scale.set(mr.width, dScaleY, 1);
+  mouthOutlineMat.opacity = mr.dAmount;
+  mouthTongue.visible = mr.tongueAmount > 0.01;
+  tongueMat.opacity = mr.tongueAmount;
+  mouthTongue.scale.set(0.042 * mr.width, 0.020 * (0.6 + mr.open * 0.6), 0.010);
+  mouthTongue.position.y = 0.012 - 0.056 * dScaleY;
+  // O: thin outline ring with dark interior, never a full glow blob.
+  mouthO.visible = mr.oAmount > 0.01;
+  mouthOMat.opacity = mr.oAmount;
+  const oScale = 0.75 + mr.open * 0.45;
+  mouthO.scale.set(oScale, oScale * 1.25, 1);
+  mouthOInterior.visible = mr.oAmount > 0.01;
+  mouthOInterior.scale.set(oScale, oScale * 1.25, 1);
+  mouthDarkMat.opacity = Math.max(mr.dAmount, mr.oAmount);
 
   if (maskType === 'dolce') {
     dolceEyes.forEach((eyeGroup, index) => {
       const ep = eyePoses[index];
-      const openness = clamp(ep.open * (1 - lidClosure[index] * 0.9), 0.06, 1.45);
+      const openness = clamp(ep.open * (1 - Math.min(lidClosure[index], 0.78) * 0.9), 0.16, 1.45);
       eyeGroup.position.set((index === 0 ? -1 : 1) * 0.30 + ep.x * 0.04,
         -0.26 + ep.y * 0.04, 0);
       eyeGroup.scale.set(clamp(ep.width, 0.6, 1.35),

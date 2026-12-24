@@ -199,3 +199,82 @@ export function nextBlinkDelay(intervalMs = [2400, 4600], random = Math.random) 
 export function clampGaze(x, y) {
   return { x: clamp(Number(x) || 0, -1, 1), y: clamp(Number(y) || 0, -1, 1) };
 }
+
+/**
+ * Mouth rendering parameters — Betty's A+B choice (24 Dec 2026).
+ * A (base): small thin luminous smile arc, subordinate to the eyes.
+ * B (strong openings only): soft D mouth with dark interior, thin
+ * outline and pink tongue. The A->B passage is continuous, driven by
+ * the effective opening: D fades in between open 0.38 and 0.62
+ * (smoothstep), and is suppressed for frowns (curve < -0.25) and for
+ * the O shape, which stays a thin outline ring with dark interior.
+ * Returns amounts in 0..1 the renderer cross-fades; no shape snapping.
+ */
+export const MOUTH_D_START = 0.38;
+export const MOUTH_D_FULL = 0.62;
+
+const smoothstep = (value, start, end) => {
+  const t = clamp((value - start) / (end - start), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+
+export function mouthRenderParams(mouth = {}, openAmount = null) {
+  const curve = clamp(Number(mouth.curve) || 0, -1, 1);
+  const open = clamp(openAmount === null ? (Number(mouth.open) || 0) : openAmount, 0, 1);
+  const oAmount = clamp(Number(mouth.oShape) || 0, 0, 1) * smoothstep(open, 0.15, 0.5);
+  const dAmount = curve < -0.25 || oAmount > 0.5
+    ? 0
+    : smoothstep(open, MOUTH_D_START, MOUTH_D_FULL);
+  const arcAmount = clamp(1 - dAmount - oAmount, 0, 1);
+  return {
+    curve,
+    open,
+    width: clamp(Number(mouth.width) || 1, 0.4, 1.5),
+    asymmetry: clamp(Number(mouth.asymmetry) || 0, -1, 1),
+    arcAmount,
+    dAmount,
+    oAmount,
+    tongueAmount: dAmount * smoothstep(open, 0.55, 0.85),
+    arcDepth: 0.25 + Math.abs(curve) * 0.75,
+    // Mouth stays inside the mask plate (Betty, 24 Dec 2026): vertical
+    // offset is clamped so even a full D keeps an inner margin.
+    yOffset: clamp((Number(mouth.y) || 0) * 0.03, -0.012, 0.018)
+  };
+}
+
+
+/** Face plate bounds in head space; the mouth must stay inside them. */
+export const MASK_PLATE_BOUNDS = Object.freeze({
+  left: -0.62, right: 0.62, bottom: -0.59, top: 0.11, margin: 0.03
+});
+export const MOUTH_GROUP_Y = -0.448;
+
+/** Worst-case mouth extents in head space for the A arc, B D and O ring. */
+export function mouthExtents(mouth = {}, openAmount = null) {
+  const mr = mouthRenderParams(mouth, openAmount);
+  const cy = MOUTH_GROUP_Y + mr.yOffset;
+  const dScaleY = 0.55 + mr.open * 0.60;
+  const halfWidth = Math.max(
+    0.080 * mr.width + 0.013,
+    0.095 * mr.width + 0.0095,
+    0.033 * (0.75 + mr.open * 0.45) + 0.011
+  ) + Math.abs(mr.asymmetry) * 0.016;
+  const bottom = Math.min(
+    cy + 0.012 - 0.080 * mr.arcDepth - 0.013,
+    cy + 0.012 - 0.085 * dScaleY - 0.0095,
+    cy - 0.018 - 0.033 * 1.25 * (0.75 + mr.open * 0.45) - 0.011
+  );
+  const top = Math.max(
+    cy + 0.012 + 0.013,
+    cy + 0.012 + 0.014 * dScaleY + 0.0095,
+    cy - 0.018 + 0.033 * 1.25 * (0.75 + mr.open * 0.45) + 0.011
+  );
+  return { left: -halfWidth, right: halfWidth, bottom, top };
+}
+
+export function mouthInsideMask(mouth = {}, openAmount = null) {
+  const e = mouthExtents(mouth, openAmount);
+  const b = MASK_PLATE_BOUNDS;
+  return e.left >= b.left + b.margin && e.right <= b.right - b.margin
+    && e.bottom >= b.bottom + b.margin && e.top <= b.top - b.margin;
+}

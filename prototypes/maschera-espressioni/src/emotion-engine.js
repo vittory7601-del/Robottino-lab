@@ -99,7 +99,7 @@ export const EMOTION_CATALOG = {
   gioia: emo('Gioia', 'gioia', {
     ...bothEyes({ open: 0.82, width: 1.05, height: 0.9, arc: 1 }),
     ...bothBrows({ lift: 0.45, curve: 0.65 }),
-    mouth: { curve: 1, open: 0.28, width: 1.22, y: 0.08 },
+    mouth: { curve: 1, open: 0.52, width: 1.22, y: 0.08 },
     cheek: { blush: 0.8, size: 1.12 }, iris: { brightness: 1.25 },
     head: { tilt: -0.06, bobAmp: 0.018, bobFreq: 1.2, swayAmp: 0.01, swayFreq: 0.7 }, motionAmp: 1.3
   }, ['heart', 'sparkles'], 'gentle-bounce', 380, 'smooth', [2000, 4000]),
@@ -107,7 +107,7 @@ export const EMOTION_CATALOG = {
     ...bothEyes({ open: 1.28, width: 1.18, height: 1.3 }),
     pupil: { size: 1.15 }, iris: { size: 1.1, brightness: 1.35 },
     ...bothBrows({ lift: 0.85, curve: 0.7, gap: 1.2 }),
-    mouth: { curve: 0.95, open: 0.55, width: 1.18, y: 0.04 },
+    mouth: { curve: 0.95, open: 0.68, width: 1.18, y: 0.04 },
     cheek: { blush: 0.7 },
     head: { pitch: -0.08, bobAmp: 0.024, bobFreq: 1.8, swayAmp: 0.012, swayFreq: 1 }, motionAmp: 1.5
   }, ['star', 'exclamation'], 'gentle-bounce', 260, 'snap', [3600, 7000]),
