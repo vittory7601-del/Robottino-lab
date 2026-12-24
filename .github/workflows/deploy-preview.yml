@@ -1,5 +1,7 @@
 name: Pubblica anteprima maschera
 
+# Deploy pulito: ogni nuova esecuzione crea un solo artefatto Pages.
+
 on:
   push:
     branches:
