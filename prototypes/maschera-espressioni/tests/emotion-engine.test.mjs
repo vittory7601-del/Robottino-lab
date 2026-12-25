@@ -10,6 +10,7 @@ import {
   blendPoses, createTransition, sampleTransition, blinkEnvelope, clampGaze,
   mouthRenderParams, MOUTH_D_START, MOUTH_D_FULL, mouthInsideMask, mouthExtents, MASK_PLATE_BOUNDS,
   eyelashRenderParams, donutEyeRenderParams, dolceLidRenderParams,
+  DOLCE_EYE_SCALE, DOLCE_EYE_BASE, dolceEyeRenderParams,
   noseRenderParams, NOSE_Y, MOUTH_Y, blinkCalibrationParams, simpleEyeRenderParams, dampFactor, browRenderParams,
   speakingMouthParams, dolceMouthRenderParams
 } from '../src/face-pose.js';
@@ -551,4 +552,61 @@ test('naso più in alto rispetto alla bocca (Betty 25 dic) e blink Livello 0 ARK
   assert.ok(surprised.upperCoverage < dolceLidRenderParams(0, 0.4, 0).upperCoverage,
     'sorpresa wide riduce coverage');
   assert.ok(sleepy.squint >= 0 && sleepy.lowerSquash <= 0.16);
+});
+
+import {
+  DOLCE_SKIN_PRESETS, DEFAULT_DOLCE_SKIN, makeDolceSkinPalette,
+  parseDolceSkinPaletteFile, parseStoredDolceSkinPalette,
+  serializeDolceSkinPalette
+} from '../src/dolce-skin-palette.js';
+
+test('palette pelle Dolce: default attuale, preset naturali, file e salvataggio', () => {
+  assert.equal(DEFAULT_DOLCE_SKIN.id, 'default');
+  assert.equal(DEFAULT_DOLCE_SKIN.face, '#1447c8', 'default resta aspetto attuale');
+  assert.ok(DOLCE_SKIN_PRESETS.length >= 7);
+  assert.ok(DOLCE_SKIN_PRESETS.every(p => /^#[0-9a-f]{6}$/.test(p.face)
+    && /^#[0-9a-f]{6}$/.test(p.blush) && /^#[0-9a-f]{6}$/.test(p.nose)));
+  const custom = makeDolceSkinPalette({ face: '#abc' });
+  assert.equal(custom.face, '#aabbcc');
+  assert.ok(custom.blush && custom.nose, 'guance/naso armonizzati');
+  assert.equal(makeDolceSkinPalette({ face: 'blu' }), null);
+  const loaded = parseDolceSkinPaletteFile(JSON.stringify([
+    { name: 'Mia pelle', face: '#e0ac69', blush: '#d9776f' }, '#8d5524', '#8d5524'
+  ]));
+  assert.equal(loaded.length, 2, 'duplicati rimossi');
+  assert.equal(loaded[0].label, 'Mia pelle');
+  assert.equal(parseDolceSkinPaletteFile(':root{--pelle:#f1c27d;--altra:#abc}').length, 2);
+  assert.deepEqual(parseDolceSkinPaletteFile('nessun colore'), []);
+  assert.equal(parseStoredDolceSkinPalette(serializeDolceSkinPalette(loaded[0])).face, '#e0ac69');
+  assert.equal(parseStoredDolceSkinPalette('rotto').id, 'default');
+  assert.equal(parseStoredDolceSkinPalette(null).id, 'default');
+});
+
+
+test('occhi Dolce rimpiccioliti del 20% (Betty 25 dic): scala coerente', () => {
+  const eye = dolceEyeRenderParams();
+  assert.equal(DOLCE_EYE_SCALE, 0.80);
+  assert.equal(eye.scale, 0.80);
+  for (const part of ['outline', 'white', 'iris', 'pupil']) {
+    eye[part].forEach((value, i) => assert.ok(
+      Math.abs(value - DOLCE_EYE_BASE[part][i] * 0.80) < 1e-12,
+      part + ' scalato 0.80'));
+  }
+  assert.ok(Math.abs(eye.clipOpenY - 0.136) < 1e-12, 'clip plane aperto 0.17*0.80');
+  assert.ok(Math.abs(eye.clipClosedY + 0.104) < 1e-12, 'clip plane chiuso -0.13*0.80');
+  assert.deepEqual(eye.center, { x: 0.30, y: -0.26 }, 'centri invariati');
+  assert.ok(eye.browBaseY < DOLCE_EYE_BASE.browBaseY,
+    'sopracciglia scendono sul nuovo bordo palpebra');
+  assert.ok(Math.abs((eye.center.y + eye.outline[1])
+    - (eye.browBaseY - 0.028)) < 0.02,
+    'sopracciglio resta a contatto con la palpebra piu piccola');
+  assert.ok(eye.lashRootsOpen.every(([x, y]) =>
+    Math.abs(x) <= eye.outline[0] && y <= eye.outline[1]),
+    'radici ciglia sul contorno ridotto');
+  const brow = browRenderParams({}, 0, 0, 0, 'dolce');
+  const browClosed = browRenderParams({}, 1, 0, 0, 'dolce');
+  assert.ok(brow.halfLength < 0.08 && brow.halfThick < 0.008,
+    'sopracciglia proporzionate agli occhi 80%');
+  assert.ok(browClosed.yOffset < brow.yOffset,
+    'sopracciglia accompagnano ancora la chiusura');
 });
