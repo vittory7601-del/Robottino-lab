@@ -134,3 +134,7 @@ a servizi esterni. I test usano `node --test`, senza dipendenze aggiuntive.
   eyeBlink/eyeSquint/eyeWide, nessuna camera/live): provati da Betty
   sul Galaxy A15 insieme alla bocca neutra con **OK il 25 dicembre 2026
   alle 10:41 CET**.
+
+- **Palette pelle Dolce** (Betty 25 dicembre 2026, **OK Galaxy A15 25 dicembre 2026 alle 11:22 CET**): preset tonalità naturali, personalizzato e file palette locale JSON/TXT/CSS; default attuale all'avvio, scelta salvata sul dispositivo, ripristina default. Solo superficie Dolce + naso/guance armonizzati.
+- **Nuca uniforme smussata** (correzione Betty 25 dicembre 2026, **OK Galaxy A15 25 dicembre 2026 alle 11:22 CET**): volume posteriore sagoma guscio con bevel ampio, niente ovale/gobba separata, retro continuo uniforme; ?rot=gradi imposta rotazione iniziale per verifiche.
+- **Occhi Dolce 80%** (Betty 25 dicembre 2026, **OK Galaxy A15 25 dicembre 2026 alle 11:22 CET**): occhi rimpiccioliti del 20% attorno ai centri, iride/pupilla/riflessi/ciglia/clip plane/sopracciglia coerenti; sopracciglia restano a contatto con le palpebre.
