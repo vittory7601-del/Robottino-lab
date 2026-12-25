@@ -257,3 +257,50 @@ verso la testa bocciate il 24 dicembre.
 - Test 19/19, build PASS, screenshot headless ispezionati; provato
   da Betty sul Galaxy A15 (file unico offline) con **OK** il
   25 dicembre 2026 alle 03:44 CET.
+
+## Bocca neutra vera e sincronizzazione Parla (OK di Betty, 25 dicembre 2026)
+
+Betty ha segnalato il 25 dicembre 2026 alle 03:45 CET che la bocca
+restava con il sorrisetto anche da triste: deve essere neutra a riposo,
+modificarsi con le emozioni e sincronizzarsi quando parla. Implementato
+localmente sopra lo stato con sopracciglia che toccano le palpebre
+approvate da Betty e provato da Betty sul Galaxy A15 (file unico
+offline) con **OK bocca, naso alto e blink il 25 dicembre 2026 alle
+10:41 CET**; soluzione approvata, pronta per pubblicazione sul branch.
+
+- **Base neutra vera**: `NEUTRAL_POSE.mouth.curve = 0`; in Con viso la
+  forma A è una linea sottile quasi dritta a curvatura zero
+  (`arcDepth` quasi zero), sorriso solo con curvatura positiva
+  (Felice/Gioia/Affetto/Orgoglio ecc.), frown con curvatura negativa
+  (Triste/Tristezza/Delusione/Rabbia/Frustrazione/Preoccupazione),
+  O per Sorpresa/Paura, asimmetria per Dubbio/Confusione/Curiosità,
+  piatta per Concentrazione/Pensiero/Noia/Sonnolenza. Intensità 0 è
+  esattamente neutra, 100 è la posa emotiva; transizioni continue
+  emozione→emozione e ritorno al neutro.
+- **A+B conservata**: D morbida con linguetta solo per aperture forti
+  positive; sempre interamente dentro la maschera. Parlare da neutro o
+  triste apre un ovale morbido scuro sotto la linea neutra/frown, senza
+  linguetta e senza diventare sorrisetto/D sorridente.
+- **Dolce**: Cuoricino/Sorrisetto/Gattino restano personalizzazione, ma
+  come accento solo per emozioni positive. Neutro mostra linea morbida
+  quasi dritta, triste mostra frown, parlare apre piccolo ovale con la
+  linea emotiva ancora leggibile. Semplice resta senza bocca.
+- **Ascolta/Parla non sovrascrivono più la bocca** con una posa fissa:
+  Ascolta attenua la bocca emotiva verso neutro attento; Parla conserva
+  curvatura/asimmetria dell'emozione di base. Triste+Parla quindi apre
+  sotto curvatura triste/neutra, mai con sorrisetto.
+- **Sincronizzazione visiva Parla**: envelope simulato
+  (`speakingMouthParams()`) con aperture irregolari tipo sillabe,
+  ampiezza/larghezza/rotondità variabili, pause brevi di frase e blend
+  smorzato in inizio/fine così la bocca si apre e si chiude senza
+  restare D/sorrisetto fisso. Limite onesto: senza segnale audio reale
+  è sincronizzazione visiva simulata dell'overlay Parla/TTS, non
+  lip-sync fonemico.
+- Verifiche locali: test catalogo bocca neutra/triste/felice/rabbia/
+  sorpresa/intensità, envelope Parla con pause e triste+Parla, Dolce
+  neutra/triste/parla; build e screenshot headless. Provata da Betty
+  sul Galaxy A15 con **OK il 25 dicembre 2026 alle 10:41 CET**.
+
+
+## Naso più alto + blink Livello 0 (OK di Betty, 25 dicembre 2026)
+Betty: «il naso devi metterlo più in alto rispetto la bocca» e «Fai tu come reputi meglio» sull'esplorazione Blender/ARKit. Decisione Vera Livello 0: coefficienti eyeBlink/eyeSquint/eyeWide solo riferimento concettuale per tarare curve, nessuna camera/MediaPipe/ARKit live, nessuna copia codice. Naso triangolare Con viso y -0.335, Dolce y -0.355, distanza dalla bocca aumentata, dentro maschera. Blink leggero rapido, pesante lento, sonnolenza parziale prolungata, squint leggero basso, wide sorpresa riduce coverage, damping naturale. Provato da Betty sul Galaxy A15 insieme alla bocca neutra con **OK il 25 dicembre 2026 alle 10:41 CET**; pronto per pubblicazione sul branch.
