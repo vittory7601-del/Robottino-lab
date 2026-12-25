@@ -544,11 +544,196 @@ export function resolveEmotionalIntent(intent) {
   };
 }
 
+/**
+ * Mixed emotions + timing controls (Betty, 25 Dec 2026: "Continua emozioni
+ * miste e controlli"). Primary + optional secondary with percentage weights
+ * always normalized to 100, one global intensity 0..1, held Ascolta/Parla
+ * composed over the mix, and honest timing controls: hold duration,
+ * appearance speed, fade back to neutral, automatic or manual return.
+ * Anti-contradiction rules live in blendPoses() and are surfaced in the UI
+ * through ANTI_CONTRADICTION_NOTES so the behaviour is never hidden.
+ */
+export const MIXED_PRESETS = [
+  { id: 'felicita-sorpresa', label: '70% Felicità + 30% Sorpresa',
+    primary: 'gioia', secondary: 'sorpresa', primaryWeight: 70, secondaryWeight: 30 },
+  { id: 'tristezza-affetto', label: '60% Tristezza + 40% Affetto',
+    primary: 'tristezza', secondary: 'affetto', primaryWeight: 60, secondaryWeight: 40 },
+  { id: 'curiosita-confusione', label: '50% Curiosità + 50% Confusione',
+    primary: 'curiosita', secondary: 'confusione', primaryWeight: 50, secondaryWeight: 50 }
+];
+
+export const ANTI_CONTRADICTION_NOTES = [
+  'Se bocca o sopracciglia delle due emozioni vanno in direzioni opposte, vince l’emozione con peso maggiore (in proporzione alla differenza), senza appiattirsi in una linea senza significato.',
+  'La pesantezza delle palpebre prende il valore più alto: la stanchezza non si cancella mescolandola.',
+  'Tutti gli altri canali (occhi, guance, testa, sguardo) sono una media pesata, sempre entro i limiti della maschera.',
+  'Gli effetti manga restano al massimo due: prima uno per emozione, accanto al volto.'
+];
+
+export const TIMING_CONTROL_LIMITS = {
+  holdMs: { min: 0, max: 30000, fallback: 5000 },
+  transitionSpeed: { min: 0.25, max: 3, fallback: 1 },
+  fadeMs: { min: 0, max: 5000, fallback: 900 }
+};
+
+export const DEFAULT_TIMING_CONTROLS = {
+  holdMs: 5000, transitionSpeed: 1, fadeMs: 900, autoReturn: false
+};
+
+function clampControl(value, { min, max, fallback }) {
+  const number = Number(value);
+  return Number.isFinite(number) ? clamp(number, min, max) : fallback;
+}
+
+/** Validate timing controls; unknown/invalid values fall back, never throw. */
+export function normalizeTimingControls(controls = {}) {
+  const source = controls && typeof controls === 'object' ? controls : {};
+  return {
+    holdMs: Math.round(clampControl(source.holdMs ?? DEFAULT_TIMING_CONTROLS.holdMs, TIMING_CONTROL_LIMITS.holdMs)),
+    transitionSpeed: clampControl(source.transitionSpeed ?? DEFAULT_TIMING_CONTROLS.transitionSpeed, TIMING_CONTROL_LIMITS.transitionSpeed),
+    fadeMs: Math.round(clampControl(source.fadeMs ?? DEFAULT_TIMING_CONTROLS.fadeMs, TIMING_CONTROL_LIMITS.fadeMs)),
+    autoReturn: source.autoReturn === true
+  };
+}
+
+/**
+ * Normalize percentage weights so they always sum to 100. Both zero (or
+ * invalid) means primary only, 100/0; the returned pair is what the UI
+ * shows, so normalization is never silent.
+ */
+export function normalizeMixWeights(primaryWeight = 100, secondaryWeight = 0) {
+  const p = Math.max(0, Number(primaryWeight) || 0);
+  const s = Math.max(0, Number(secondaryWeight) || 0);
+  const total = p + s;
+  if (total === 0) return { primaryWeight: 100, secondaryWeight: 0 };
+  const primary = Math.round((p / total) * 100);
+  return { primaryWeight: primary, secondaryWeight: 100 - primary };
+}
+
+function emotionEntry(name, role) {
+  const entry = catalogEntry(name);
+  if (entry.kind !== 'emotion') throw new Error(`${role} must be an emotion, not an action: ${name}`);
+  return entry;
+}
+
+/**
+ * Validated mixed-emotion intent. Primary (and secondary when present) must
+ * be emotions; Ascolta/Parla go in `action` and stay held over the mix.
+ */
+export function createMixedIntent({
+  primary = 'neutro', secondary = null,
+  primaryWeight = 100, secondaryWeight = 0,
+  intensity = 0.6, action = null, controls = null
+} = {}) {
+  emotionEntry(primary, 'primary');
+  if (secondary) emotionEntry(secondary, 'secondary');
+  if (action) {
+    const entry = catalogEntry(action);
+    if (entry.kind !== 'action') throw new Error(`action must be ascolta/parla: ${action}`);
+  }
+  const weights = secondary
+    ? normalizeMixWeights(primaryWeight, secondaryWeight)
+    : { primaryWeight: 100, secondaryWeight: 0 };
+  return {
+    primary: resolveEmotionName(primary),
+    secondary: secondary ? resolveEmotionName(secondary) : null,
+    ...weights,
+    intensity: clamp(Number(intensity) || 0, 0, 1),
+    action: action ? resolveEmotionName(action) : null,
+    controls: normalizeTimingControls(controls ?? {})
+  };
+}
+
+function interleavedEffects(primaryEffects, secondaryEffects) {
+  // One mark per emotion first, so a mix reads as a mix within MAX_EFFECTS.
+  const names = [];
+  const longest = Math.max(primaryEffects.length, secondaryEffects.length);
+  for (let i = 0; i < longest; i += 1) {
+    if (primaryEffects[i]) names.push(primaryEffects[i]);
+    if (secondaryEffects[i]) names.push(secondaryEffects[i]);
+  }
+  return names;
+}
+
+/** Resolve a mixed intent: weighted pose, global intensity, held action. */
+export function resolveMixedIntent(intent) {
+  const primary = emotionEntry(intent.primary, 'primary');
+  const secondary = intent.secondary ? emotionEntry(intent.secondary, 'secondary') : null;
+  const intensity = clamp(intent.intensity, 0, 1);
+  const weights = secondary
+    ? normalizeMixWeights(intent.primaryWeight, intent.secondaryWeight)
+    : { primaryWeight: 100, secondaryWeight: 0 };
+  const controls = normalizeTimingControls(intent.controls ?? {});
+  const actionName = intent.action && EMOTION_CATALOG[intent.action]?.kind === 'action'
+    ? intent.action : null;
+
+  const mixedPose = secondary && weights.secondaryWeight > 0
+    ? blendPoses(makePose(primary.pose), weights.primaryWeight,
+        makePose(secondary.pose), weights.secondaryWeight)
+    : makePose(primary.pose);
+  let pose = applyIntensity(mixedPose, intensity);
+  if (actionName) {
+    const actionPose = makePose(EMOTION_CATALOG[actionName].pose);
+    const baselineMouth = { ...pose.mouth };
+    pose = blendPoses(pose, 0.45, actionPose, 0.55 + intensity * 0.45);
+    pose.mouth = composeActionMouth(baselineMouth, actionName, intensity);
+  }
+
+  const effectNames = secondary && weights.secondaryWeight > 0
+    ? interleavedEffects(primary.effects, secondary.effects)
+    : [...primary.effects];
+  if (actionName) {
+    // Held action mark takes the second slot; still MAX_EFFECTS overall.
+    effectNames.splice(1, 0, ...EMOTION_CATALOG[actionName].effects);
+  }
+  const timingSource = actionName ? EMOTION_CATALOG[actionName] : primary;
+  const descriptors = effectDescriptors(effectNames, intensity);
+  const mixLabel = secondary && weights.secondaryWeight > 0
+    ? `${primary.label} ${weights.primaryWeight}% + ${secondary.label} ${weights.secondaryWeight}%`
+    : primary.label;
+
+  return {
+    primary: intent.primary,
+    baseline: intent.primary,
+    secondary: intent.secondary,
+    ...weights,
+    action: actionName,
+    label: mixLabel,
+    intensity,
+    controls,
+    pose,
+    face: {
+      eyeScaleX: pose.eyeL.width, eyeScaleY: pose.eyeL.height * pose.eyeL.open,
+      browLift: pose.browL.lift * 0.04, browTilt: pose.browL.innerTilt * -0.3,
+      mouthScale: pose.mouth.width,
+      mouth: pose.mouth.oShape > 0.5 ? 'o' : pose.mouth.open > 0.35 ? 'open' : pose.mouth.curve <= -0.18 ? 'frown' : pose.mouth.curve >= 0.18 ? 'smile' : 'neutral'
+    },
+    effects: descriptors.map(effect => effect.name),
+    effectDescriptors: descriptors,
+    motion: primary.motion,
+    motionAmp: pose.motionAmp * (0.35 + intensity * 0.65),
+    timing: {
+      ...timingSource.timing,
+      transitionMs: Math.round(timingSource.timing.transitionMs / controls.transitionSpeed),
+      holdMs: controls.holdMs,
+      fadeMs: controls.fadeMs,
+      autoReturn: controls.autoReturn
+    },
+    durationMs: controls.autoReturn ? controls.holdMs : primary.durationMs
+  };
+}
+
 /** Convenience state API for a future AI link: validated, catalog-closed. */
-export function resolveEmotionalState({ emotion = 'neutro', action = null, intensity = 0.6, secondary = null, secondaryIntensity = 0, gaze = null } = {}) {
-  const resolved = action
-    ? resolveEmotionalIntent(createEmotionalIntent(action, intensity, secondary, secondaryIntensity, emotion))
-    : resolveEmotionalIntent(createEmotionalIntent(emotion, intensity, secondary, secondaryIntensity));
+export function resolveEmotionalState({ emotion = 'neutro', action = null, intensity = 0.6, secondary = null, secondaryIntensity = 0, gaze = null, primaryWeight = null, secondaryWeight = null, controls = null } = {}) {
+  const weighted = primaryWeight !== null || secondaryWeight !== null || controls !== null;
+  const resolved = weighted
+    ? resolveMixedIntent(createMixedIntent({
+        primary: emotion, secondary,
+        primaryWeight: primaryWeight ?? 100, secondaryWeight: secondaryWeight ?? 0,
+        intensity, action, controls
+      }))
+    : action
+      ? resolveEmotionalIntent(createEmotionalIntent(action, intensity, secondary, secondaryIntensity, emotion))
+      : resolveEmotionalIntent(createEmotionalIntent(emotion, intensity, secondary, secondaryIntensity));
   if (gaze) resolved.pose.gaze = clampGaze(gaze.x, gaze.y);
   return resolved;
 }

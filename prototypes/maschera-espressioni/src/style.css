@@ -123,3 +123,21 @@ h2 { margin:0 0 4px; font-size:19px; font-weight:700; letter-spacing:-.02em; }
 .skin-custom-label,.skin-file-label { display:inline-flex; align-items:center; gap:7px; min-height:36px; border:1px solid rgba(144,189,233,.25); border-radius:10px; padding:6px 10px; color:#dcecff; background:#17365d; cursor:pointer; font-size:12px; }
 .skin-custom-label input[type="color"] { width:34px; height:28px; }
 .skin-palette-note { margin:8px 0 0; color:#91afd2; font-size:11px; line-height:1.4; }
+
+/* Emozioni miste + controlli tempi (Betty, 25 dic 2026) */
+#mixed-summary { color:#7ce4f7; font-size:12px; font-weight:800; text-align:right; }
+.emotion-select {
+  width:100%; min-height:44px; border:1px solid rgba(144,189,233,.35); border-radius:12px;
+  padding:10px 12px; color:#eef6ff; background:#17365d; font:inherit; font-size:14px;
+}
+.slider-row { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-top:14px; }
+.slider-row label { color:#a9c5e5; font-size:12px; font-weight:700; }
+.slider-row output { color:#7ce4f7; font-size:14px; font-weight:800; white-space:nowrap; }
+.mix-note { margin:10px 0 0; color:#91afd2; font-size:11px; line-height:1.45; }
+.mix-rules { margin-top:12px; color:#a9c5e5; font-size:12px; }
+.mix-rules summary { cursor:pointer; font-weight:700; color:#dcecff; padding:6px 0; }
+.mix-rules ul { margin:6px 0 0; padding-left:18px; line-height:1.5; }
+.mix-rules li { margin-bottom:5px; }
+.return-row { margin-top:12px; }
+.return-status { color:#91afd2; font-size:11px; }
+#mixed-presets button { min-height:40px; }

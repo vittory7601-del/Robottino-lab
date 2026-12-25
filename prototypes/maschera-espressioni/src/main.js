@@ -1,5 +1,8 @@
 import * as THREE from 'three';
-import { createEmotionalIntent, resolveEmotionalIntent, EMOTION_CATALOG } from './emotion-engine.js';
+import {
+  createMixedIntent, resolveMixedIntent, EMOTION_CATALOG,
+  MIXED_PRESETS, ANTI_CONTRADICTION_NOTES, normalizeTimingControls, normalizeMixWeights
+} from './emotion-engine.js';
 import {
   NEUTRAL_POSE, createTransition, sampleTransition, isTransitionDone,
   blinkEnvelope, nextBlinkDelay, clampGaze, clamp, mouthRenderParams,
@@ -56,14 +59,202 @@ const effectDescription = document.querySelector('#effect-description');
 const effectLayer = document.querySelector('#emotion-effects');
 let emotionIntensity = 0.6;
 let baselineEmotion = 'felice';
+let secondaryEmotion = null;
+let primaryWeight = 100;
+let secondaryWeight = 0;
+let timingControls = normalizeTimingControls({});
 let heldAction = null;
 let resolvedEmotion = null;
+let autoReturnTimer = null;
 
 function currentIntent() {
-  return heldAction
-    ? createEmotionalIntent(heldAction, emotionIntensity, null, 0, baselineEmotion)
-    : createEmotionalIntent(baselineEmotion, emotionIntensity);
+  return createMixedIntent({
+    primary: baselineEmotion,
+    secondary: secondaryEmotion,
+    primaryWeight, secondaryWeight,
+    intensity: emotionIntensity,
+    action: heldAction,
+    controls: timingControls
+  });
 }
+
+function mixSummaryText() {
+  const primaryLabel = EMOTION_CATALOG[baselineEmotion].label;
+  const mix = secondaryEmotion && secondaryWeight > 0
+    ? `${primaryLabel} ${primaryWeight}% + ${EMOTION_CATALOG[secondaryEmotion].label} ${secondaryWeight}%`
+    : `${primaryLabel} 100%`;
+  return heldAction ? `${EMOTION_CATALOG[heldAction].label} · ${mix}` : mix;
+}
+
+// --- Emozioni miste + controlli tempi UI (sotto la maschera) ---
+const mixedSummaryEl = document.querySelector('#mixed-summary');
+const mixedPresetsEl = document.querySelector('#mixed-presets');
+const secondarySelect = document.querySelector('#secondary-emotion');
+const mixWeightInput = document.querySelector('#mix-weight');
+const mixWeightValue = document.querySelector('#mix-weight-value');
+const holdInput = document.querySelector('#hold-duration');
+const holdValue = document.querySelector('#hold-duration-value');
+const speedInput = document.querySelector('#transition-speed');
+const speedValue = document.querySelector('#transition-speed-value');
+const fadeInput = document.querySelector('#fade-duration');
+const fadeValue = document.querySelector('#fade-duration-value');
+const autoReturnInput = document.querySelector('#auto-return');
+const returnNeutralButton = document.querySelector('#return-neutral');
+const returnStatusEl = document.querySelector('#return-status');
+const mixRulesList = document.querySelector('#mix-rules-list');
+if (mixRulesList) {
+  for (const note of ANTI_CONTRADICTION_NOTES) {
+    const item = document.createElement('li');
+    item.textContent = note;
+    mixRulesList.append(item);
+  }
+}
+const presetButtons = [];
+for (const preset of MIXED_PRESETS) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.dataset.preset = preset.id;
+  button.textContent = preset.label;
+  button.addEventListener('click', () => applyMixedPreset(preset.id));
+  mixedPresetsEl?.append(button);
+  presetButtons.push(button);
+}
+if (secondarySelect) {
+  const none = document.createElement('option');
+  none.value = '';
+  none.textContent = 'Nessuna (solo primaria)';
+  secondarySelect.append(none);
+  for (const [groupLabel, names] of EMOTION_GROUPS) {
+    const emotions = names.filter(name => EMOTION_CATALOG[name].kind === 'emotion');
+    if (!emotions.length) continue;
+    const group = document.createElement('optgroup');
+    group.label = groupLabel;
+    for (const name of emotions) {
+      const option = document.createElement('option');
+      option.value = name;
+      option.textContent = EMOTION_CATALOG[name].label;
+      group.append(option);
+    }
+    secondarySelect.append(group);
+  }
+}
+
+function formatSeconds(ms) {
+  return `${(ms / 1000).toLocaleString('it-IT', { maximumFractionDigits: 1 })} s`;
+}
+
+function refreshMixedUI() {
+  const summary = mixSummaryText();
+  if (mixedSummaryEl) mixedSummaryEl.textContent = summary;
+  if (expressionLabel) expressionLabel.textContent = summary;
+  buttons.forEach(button => button.classList.toggle('active',
+    button.dataset.expression === baselineEmotion || button.dataset.expression === heldAction));
+  presetButtons.forEach(button => {
+    const preset = MIXED_PRESETS.find(item => item.id === button.dataset.preset);
+    button.classList.toggle('active', Boolean(preset)
+      && preset.primary === baselineEmotion && preset.secondary === secondaryEmotion
+      && preset.primaryWeight === primaryWeight && preset.secondaryWeight === secondaryWeight);
+  });
+  if (secondarySelect) secondarySelect.value = secondaryEmotion ?? '';
+  if (mixWeightInput) {
+    mixWeightInput.value = String(primaryWeight);
+    mixWeightInput.disabled = !secondaryEmotion;
+  }
+  if (mixWeightValue) mixWeightValue.textContent = `${primaryWeight}% / ${secondaryWeight}%`;
+  if (holdInput) holdInput.value = String(Math.round(timingControls.holdMs / 1000));
+  if (holdValue) holdValue.textContent = formatSeconds(timingControls.holdMs);
+  if (speedInput) speedInput.value = String(timingControls.transitionSpeed);
+  if (speedValue) {
+    speedValue.textContent = `${timingControls.transitionSpeed.toLocaleString('it-IT')}×`;
+  }
+  if (fadeInput) fadeInput.value = String(timingControls.fadeMs / 1000);
+  if (fadeValue) fadeValue.textContent = formatSeconds(timingControls.fadeMs);
+  if (autoReturnInput) autoReturnInput.checked = timingControls.autoReturn;
+  if (returnStatusEl) {
+    returnStatusEl.textContent = !timingControls.autoReturn
+      ? 'Ritorno manuale'
+      : heldAction
+        ? 'Ritorno automatico in pausa mentre Ascolta/Parla è attivo'
+        : baselineEmotion === 'neutro' && !secondaryEmotion
+          ? 'Già al neutro'
+          : `Ritorno automatico tra ${formatSeconds(timingControls.holdMs)}`;
+  }
+}
+
+function scheduleAutoReturn() {
+  if (autoReturnTimer) { clearTimeout(autoReturnTimer); autoReturnTimer = null; }
+  refreshMixedUI();
+  if (!timingControls.autoReturn || heldAction) return;
+  if (baselineEmotion === 'neutro' && !secondaryEmotion) return;
+  autoReturnTimer = setTimeout(() => returnToNeutral(), timingControls.holdMs);
+}
+
+function returnToNeutral() {
+  if (autoReturnTimer) { clearTimeout(autoReturnTimer); autoReturnTimer = null; }
+  baselineEmotion = 'neutro';
+  secondaryEmotion = null;
+  primaryWeight = 100;
+  secondaryWeight = 0;
+  heldAction = null;
+  refreshMixedUI();
+  retargetPose(1, timingControls.fadeMs);
+}
+
+function applyMixedPreset(id) {
+  const preset = MIXED_PRESETS.find(item => item.id === id);
+  if (!preset) return;
+  baselineEmotion = preset.primary;
+  secondaryEmotion = preset.secondary;
+  ({ primaryWeight, secondaryWeight } = normalizeMixWeights(preset.primaryWeight, preset.secondaryWeight));
+  refreshMixedUI();
+  retargetPose();
+  scheduleAutoReturn();
+}
+
+function setSecondaryEmotion(name) {
+  secondaryEmotion = name && EMOTION_CATALOG[name]?.kind === 'emotion' ? name : null;
+  if (secondaryEmotion && secondaryWeight === 0) {
+    primaryWeight = 70;
+    secondaryWeight = 30;
+  }
+  if (!secondaryEmotion) { primaryWeight = 100; secondaryWeight = 0; }
+  refreshMixedUI();
+  retargetPose();
+  scheduleAutoReturn();
+}
+
+function setMixWeights(primary, secondary) {
+  ({ primaryWeight, secondaryWeight } = normalizeMixWeights(primary, secondary));
+  refreshMixedUI();
+  retargetPose(0.35);
+  scheduleAutoReturn();
+}
+
+function setTimingControls(controls) {
+  timingControls = normalizeTimingControls({ ...timingControls, ...controls });
+  refreshMixedUI();
+  scheduleAutoReturn();
+}
+
+secondarySelect?.addEventListener('change', event => setSecondaryEmotion(event.target.value || null));
+mixWeightInput?.addEventListener('input', event => {
+  const primary = Number(event.target.value);
+  setMixWeights(primary, 100 - primary);
+});
+holdInput?.addEventListener('input', event => {
+  setTimingControls({ holdMs: Number(event.target.value) * 1000 });
+});
+speedInput?.addEventListener('input', event => {
+  setTimingControls({ transitionSpeed: Number(event.target.value) });
+  retargetPose(0.35);
+});
+fadeInput?.addEventListener('input', event => {
+  setTimingControls({ fadeMs: Number(event.target.value) * 1000 });
+});
+autoReturnInput?.addEventListener('change', event => {
+  setTimingControls({ autoReturn: event.target.checked });
+});
+returnNeutralButton?.addEventListener('click', () => returnToNeutral());
 
 function renderEmotionEffects() {
   if (!effectLayer || !resolvedEmotion) return;
@@ -985,13 +1176,14 @@ let displayedPose = structuredClone(NEUTRAL_POSE);
 let poseTransition = null;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function retargetPose(durationScale = 1) {
-  resolvedEmotion = resolveEmotionalIntent(currentIntent());
+function retargetPose(durationScale = 1, durationMsOverride = null) {
+  resolvedEmotion = resolveMixedIntent(currentIntent());
   const now = performance.now();
   const current = poseTransition ? sampleTransition(poseTransition, now) : displayedPose;
   poseTransition = createTransition(current, resolvedEmotion.pose, {
     now,
-    durationMs: reducedMotion ? 0 : resolvedEmotion.timing.transitionMs * durationScale,
+    durationMs: reducedMotion ? 0
+      : durationMsOverride ?? resolvedEmotion.timing.transitionMs * durationScale,
     easing: resolvedEmotion.timing.easing
   });
   renderEmotionEffects();
@@ -1001,14 +1193,20 @@ function setExpression(name) {
   if (!labels[name]) return;
   expression = name;
   if (name === 'ascolta' || name === 'parla') {
-    heldAction = name;
+    // Held action composes over the current mix; tapping it again releases it.
+    heldAction = heldAction === name ? null : name;
   } else {
     baselineEmotion = name;
     heldAction = null;
+    if (name === 'neutro') {
+      secondaryEmotion = null;
+      primaryWeight = 100;
+      secondaryWeight = 0;
+    }
   }
-  expressionLabel.textContent = labels[name];
-  buttons.forEach(button => button.classList.toggle('active', button.dataset.expression === name));
+  refreshMixedUI();
   retargetPose();
+  scheduleAutoReturn();
 }
 buttons.forEach(button => button.addEventListener('click', () => setExpression(button.dataset.expression)));
 intensityInput?.addEventListener('input', event => {
@@ -1404,7 +1602,44 @@ function updateFace(dt, time) {
   }
   applyPose(displayedPose, time);
 }
+
+// Optional preview params for headless checks, e.g.
+// ?primaria=gioia&secondaria=sorpresa&peso=70&intensita=80&azione=parla
+// &durata=8&velocita=1.5&dissolvenza=1.2&ritorno=auto
+(function applyPreviewEmotionParams() {
+  const params = new URLSearchParams(location.search);
+  const emotionParam = key => {
+    const value = params.get(key);
+    return value && EMOTION_CATALOG[value]?.kind === 'emotion' ? value : null;
+  };
+  const primary = emotionParam('primaria');
+  if (primary) baselineEmotion = primary;
+  const secondary = emotionParam('secondaria');
+  if (secondary) secondaryEmotion = secondary;
+  if (params.has('peso')) {
+    const primaryPct = Number(params.get('peso'));
+    ({ primaryWeight, secondaryWeight } = normalizeMixWeights(primaryPct, 100 - primaryPct));
+  } else if (secondaryEmotion) {
+    primaryWeight = 70;
+    secondaryWeight = 30;
+  }
+  if (params.has('intensita')) {
+    emotionIntensity = clamp(Number(params.get('intensita')) / 100 || 0, 0, 1);
+    if (intensityInput) intensityInput.value = String(Math.round(emotionIntensity * 100));
+    if (intensityValue) intensityValue.textContent = `${Math.round(emotionIntensity * 100)}%`;
+  }
+  const action = params.get('azione');
+  if (action === 'ascolta' || action === 'parla') heldAction = action;
+  timingControls = normalizeTimingControls({
+    holdMs: params.has('durata') ? Number(params.get('durata')) * 1000 : timingControls.holdMs,
+    transitionSpeed: params.has('velocita') ? Number(params.get('velocita')) : timingControls.transitionSpeed,
+    fadeMs: params.has('dissolvenza') ? Number(params.get('dissolvenza')) * 1000 : timingControls.fadeMs,
+    autoReturn: params.get('ritorno') === 'auto' ? true : timingControls.autoReturn
+  });
+})();
+refreshMixedUI();
 retargetPose();
+scheduleAutoReturn();
 
 // Small public API for future AI/UI adapters and headless checks.
 window.__robottinoLab = {
@@ -1412,8 +1647,36 @@ window.__robottinoLab = {
   setIntensity(value) {
     emotionIntensity = clamp(Number(value) || 0, 0, 1);
     if (intensityInput) intensityInput.value = String(Math.round(emotionIntensity * 100));
+    if (intensityValue) intensityValue.textContent = `${Math.round(emotionIntensity * 100)}%`;
     retargetPose(0.35);
   },
+  // Validated mixed-emotion API: same catalog-closed rules as the engine.
+  setMixedEmotion({ primary, secondary = null, primaryWeight: pw = 100, secondaryWeight: sw = 0, intensity = null, action = null, controls = null } = {}) {
+    const intent = createMixedIntent({
+      primary: primary ?? baselineEmotion, secondary,
+      primaryWeight: pw, secondaryWeight: sw,
+      intensity: intensity ?? emotionIntensity, action,
+      controls: controls ?? timingControls
+    });
+    baselineEmotion = intent.primary;
+    secondaryEmotion = intent.secondary;
+    primaryWeight = intent.primaryWeight;
+    secondaryWeight = intent.secondaryWeight;
+    emotionIntensity = intent.intensity;
+    heldAction = intent.action;
+    timingControls = intent.controls;
+    if (intensityInput) intensityInput.value = String(Math.round(emotionIntensity * 100));
+    if (intensityValue) intensityValue.textContent = `${Math.round(emotionIntensity * 100)}%`;
+    refreshMixedUI();
+    retargetPose();
+    scheduleAutoReturn();
+    return resolvedEmotion;
+  },
+  applyMixedPreset,
+  setSecondaryEmotion,
+  setMixWeights,
+  setTimingControls,
+  returnToNeutral,
   setMask: setMaskType,
   setDolceSkinPalette,
   setEyelashes,
@@ -1429,7 +1692,11 @@ window.__robottinoLab = {
       ? null : clamp(Number(value) || 0, 0, 1);
   },
   getState: () => ({
-    baselineEmotion, heldAction, emotionIntensity, maskType, eyelashesEnabled, dolceSkinPalette,
+    baselineEmotion, secondaryEmotion, primaryWeight, secondaryWeight,
+    heldAction, emotionIntensity, timingControls,
+    autoReturnPending: autoReturnTimer !== null,
+    mixSummary: mixSummaryText(),
+    maskType, eyelashesEnabled, dolceSkinPalette,
     pose: displayedPose, resolved: resolvedEmotion, speechBlend, speechTime, speech: lastSpeech
   })
 };
