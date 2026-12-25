@@ -4,7 +4,8 @@ import {
   NEUTRAL_POSE, createTransition, sampleTransition, isTransitionDone,
   blinkEnvelope, nextBlinkDelay, clampGaze, clamp, mouthRenderParams,
   eyelashRenderParams, donutEyeRenderParams, dolceLidRenderParams,
-  noseRenderParams, simpleEyeRenderParams, dampFactor, browRenderParams
+  noseRenderParams, NOSE_Y, simpleEyeRenderParams, dampFactor, browRenderParams, blinkCalibrationParams,
+  speakingMouthParams, dolceMouthRenderParams
 } from './face-pose.js';
 import './style.css';
 
@@ -499,7 +500,7 @@ function triangleNoseGeometry() {
   return new THREE.ShapeGeometry(shape, 12);
 }
 const nose = mesh(face, triangleNoseGeometry(), glow, 'Nose',
-  [0, -0.368, 0.382]);
+  [0, NOSE_Y.viso, 0.382]);
 const cheekMaterial = new THREE.MeshStandardMaterial({
   color: srgb('#f49ac1'), transparent: true, opacity: 0, roughness: 0.7
 });
@@ -516,7 +517,7 @@ mouthGroup.position.set(0, -0.448, 0.3749);
 face.add(mouthGroup);
 const mouthArcMat = glow.clone(); mouthArcMat.transparent = true;
 const mouthArc = mesh(mouthGroup,
-  taperedTube(arcPoints(0.080, Math.PI, Math.PI * 2), 0.013),
+  taperedTube(arcPoints(0.115, Math.PI, Math.PI * 2), 0.016),
   mouthArcMat, 'MouthArcA', [0, 0.012, 0]);
 mouthArc.castShadow = false;
 const mouthDarkMat = new THREE.MeshStandardMaterial({
@@ -549,6 +550,15 @@ mouthO.castShadow = false;
 const mouthOInterior = mesh(mouthGroup, new THREE.CircleGeometry(0.030, 24),
   mouthDarkMat, 'MouthOInterior', [0, -0.018, -0.001], [1, 1.25, 1]);
 mouthOInterior.castShadow = false;
+// Neutral/sad speaking oval: dark interior + thin outline under the
+// neutral/frown line, so speech never turns sadness into a smiling D.
+const mouthOvalMat = glow.clone(); mouthOvalMat.transparent = true; mouthOvalMat.opacity = 0;
+const mouthOval = mesh(mouthGroup, new THREE.TorusGeometry(0.076, 0.012, 10, 36),
+  mouthOvalMat, 'MouthSpeakingOvalOutline', [0, -0.020, 0.003], [1, 0.72, 1]);
+mouthOval.castShadow = false;
+const mouthOvalInterior = mesh(mouthGroup, new THREE.CircleGeometry(0.074, 32),
+  mouthDarkMat, 'MouthSpeakingOvalInterior', [0, -0.020, -0.001], [1, 0.72, 1]);
+mouthOvalInterior.castShadow = false;
 head.add(face);
 
 // Modalità Dolce: geometria ricostruita dai componenti della scheda originale v23.
@@ -677,7 +687,7 @@ const dolceBrowMat = new THREE.MeshStandardMaterial({
 });
 const pinkMat = new THREE.MeshStandardMaterial({ color: srgb('#f49ac1'), roughness: 0.65 });
 const dolceNose = mesh(dolceFace, triangleNoseGeometry(), pinkMat, 'DolceNose',
-  [0, -0.388, 0.108], [0.72, 0.72, 1]);
+  [0, NOSE_Y.dolce, 0.108], [0.72, 0.72, 1]);
 const dolceMouth = new THREE.Group();
 dolceMouth.name = 'DolceMouth';
 dolceMouth.position.set(0, -0.452, 0);
@@ -718,6 +728,28 @@ catGroup.name = 'DolceMouthGattino';
 });
 catGroup.visible = false;
 dolceMouth.add(catGroup);
+// True neutral/frown Dolce line + speaking oval (Betty, 25 Dec 2026).
+// The selected Cuoricino/Sorrisetto/Gattino remains a positive-emotion
+// accent; neutral is a soft straight line, sadness a frown, and speech
+// opens a small oval without leaving a permanent little smile.
+const dolceMouthLineMat = new THREE.MeshStandardMaterial({ color: srgb('#2b1a12'), roughness: 0.65 });
+dolceMouthLineMat.transparent = true; dolceMouthLineMat.opacity = 0;
+const dolceMouthLine = mesh(dolceMouth,
+  taperedTube(arcPoints(0.080, Math.PI, Math.PI * 2), 0.014),
+  dolceMouthLineMat, 'DolceMouthNeutralFrownLine', [0, 0.012, 0.104], [1, 0.04, 1]);
+dolceMouthLine.castShadow = false;
+const dolceMouthDarkMat = new THREE.MeshStandardMaterial({
+  color: srgb('#3b1d16'), roughness: 0.6, transparent: true, opacity: 0 });
+const dolceMouthOval = mesh(dolceMouth, new THREE.CircleGeometry(0.064, 32),
+  dolceMouthDarkMat, 'DolceMouthSpeakingOval', [0, -0.018, 0.098], [1, 0.35, 1]);
+dolceMouthOval.castShadow = false;
+const dolceMouthOvalOutlineMat = outlineMat.clone();
+dolceMouthOvalOutlineMat.transparent = true; dolceMouthOvalOutlineMat.opacity = 0;
+const dolceMouthOvalOutline = mesh(dolceMouth,
+  new THREE.TorusGeometry(0.065, 0.0105, 10, 36),
+  dolceMouthOvalOutlineMat, 'DolceMouthSpeakingOvalOutline',
+  [0, -0.018, 0.104], [1, 0.35, 1]);
+dolceMouthOvalOutline.castShadow = false;
 dolceFace.add(dolceMouth);
 
 const dolceBlushMaterial = pinkMat.clone();
@@ -864,6 +896,8 @@ intensityInput?.addEventListener('input', event => {
 // Always-on layers: blink (interval per emotion), gaze lookAt, speaking.
 let nextBlinkAt = performance.now() + 1800;
 let blinkStartedAt = -1;
+let blinkDurationMs = 190;
+let winkDurationMs = 320;
 let blinkHold = null;
 let winkSide = 0;
 let winkStartedAt = -1;
@@ -879,9 +913,15 @@ function lookAt(x, y) {
 function wink(side = 1) {
   winkSide = side < 0 ? -1 : 1;
   winkStartedAt = performance.now();
+  winkDurationMs = blinkCalibrationParams(displayedPose?.eyelid?.heaviness || 0).winkDurationMs;
 }
 
 const clock = new THREE.Clock();
+// Damped visual speech blend: opens at speech start, closes at the end.
+let speechBlend = 0;
+let speechTime = 0;
+let lastSpeechFrameAt = performance.now();
+let lastSpeech = null;
 
 // Lay out one lash tuft: roots slide down the lid and tips droop as the
 // eye closes, so lashes are a hint when open and readable when closed.
@@ -904,10 +944,15 @@ function layoutLashes(group, side, params, rootsOpen, rootsClosed, anglesOpen, a
 
 function applyPose(pose, time) {
   const now = performance.now();
-  if (blinkStartedAt < 0 && now >= nextBlinkAt && !reducedMotion) blinkStartedAt = now;
+  const wideAmt = clamp(((pose.eyeL.open + pose.eyeR.open) / 2 - 1) / 0.45, 0, 1);
+  const blinkCalib = blinkCalibrationParams(pose.eyelid.heaviness, wideAmt);
+  if (blinkStartedAt < 0 && now >= nextBlinkAt && !reducedMotion) {
+    blinkStartedAt = now;
+    blinkDurationMs = blinkCalib.durationMs;
+  }
   let blink = 0;
   if (blinkStartedAt >= 0) {
-    const phase = (now - blinkStartedAt) / 190;
+    const phase = (now - blinkStartedAt) / blinkDurationMs;
     if (phase >= 1) {
       blinkStartedAt = -1;
       nextBlinkAt = now + nextBlinkDelay(resolvedEmotion?.timing.blinkIntervalMs);
@@ -916,7 +961,7 @@ function applyPose(pose, time) {
   if (blinkHold !== null) blink = blinkHold;
   let winkL = 0, winkR = 0;
   if (winkStartedAt >= 0) {
-    const phase = (now - winkStartedAt) / 320;
+    const phase = (now - winkStartedAt) / winkDurationMs;
     if (phase >= 1) winkStartedAt = -1;
     else if (winkSide < 0) winkL = blinkEnvelope(phase);
     else winkR = blinkEnvelope(phase);
@@ -936,13 +981,24 @@ function applyPose(pose, time) {
   const gazeX = clamp(pose.gaze.x + gazeCurrent.x + saccade.x, -1, 1);
   const gazeY = clamp(pose.gaze.y + gazeCurrent.y + saccade.y, -1, 1);
   const speaking = heldAction === 'parla';
-  const speakWave = speaking && !reducedMotion
-    ? 0.5 + 0.5 * Math.sin(time * 8.5) * Math.sin(time * 3.1 + 1.3) : 0;
+  const speechDt = clamp((now - lastSpeechFrameAt) / 1000, 0, 0.05);
+  lastSpeechFrameAt = now;
+  const speechTarget = speaking ? 1 : 0;
+  const speechRate = speaking ? 7.5 : 5.5;
+  speechBlend += (speechTarget - speechBlend)
+    * (1 - Math.exp(-speechDt * speechRate));
+  if (speechBlend < 0.001 && !speaking) speechBlend = 0;
+  if (speaking || speechBlend > 0.001) speechTime += speechDt * Math.max(speechBlend, speaking ? 0.35 : 0);
+  const speech = speakingMouthParams(pose.mouth, speechTime,
+    reducedMotion ? speechBlend * 0.35 : speechBlend, emotionIntensity);
+  lastSpeech = speech;
 
   const eyePoses = [pose.eyeL, pose.eyeR];
+  const heavyClosure = pose.eyelid.heaviness * 0.55
+    * (1 - blinkCalib.coverageResist);
   const lidClosure = [
-    Math.max(blink, winkL, pose.eyelid.heaviness * 0.55),
-    Math.max(blink, winkR, pose.eyelid.heaviness * 0.55)
+    Math.max(blink, winkL, heavyClosure),
+    Math.max(blink, winkR, heavyClosure)
   ];
   eyes.forEach((eyeGroup, index) => {
     const side = index === 0 ? -1 : 1;
@@ -1036,8 +1092,8 @@ function applyPose(pose, time) {
   cheeks.forEach(cheek => cheek.scale.set(
     0.105 * pose.cheek.size, 0.058 * pose.cheek.size, 0.014));
 
-  const mp = pose.mouth;
-  const openAmount = clamp(mp.open + (speaking ? speakWave * 0.45 : 0), 0, 1);
+  const mp = speechBlend > 0.001 ? speech.mouth : pose.mouth;
+  const openAmount = clamp(mp.open, 0, 1);
   const mr = mouthRenderParams(mp, openAmount);
   mouthGroup.position.set(mr.asymmetry * 0.016,
     -0.448 + mr.yOffset, 0.3749);
@@ -1066,7 +1122,18 @@ function applyPose(pose, time) {
   mouthO.scale.set(oScale, oScale * 1.25, 1);
   mouthOInterior.visible = mr.oAmount > 0.01;
   mouthOInterior.scale.set(oScale, oScale * 1.25, 1);
-  mouthDarkMat.opacity = Math.max(mr.dAmount, mr.oAmount);
+  mouthOval.visible = mr.ovalAmount > 0.01;
+  mouthOvalMat.opacity = mr.ovalAmount;
+  const ovalScaleX = mr.width * (0.82 + mr.open * 0.28);
+  const ovalScaleY = 0.30 + mr.open * 0.78;
+  mouthOval.scale.set(ovalScaleX, ovalScaleY, 1);
+  mouthOval.position.y = -0.006 - mr.open * 0.026;
+  mouthOval.rotation.z = mr.curve * 0.10;
+  mouthOvalInterior.visible = mr.ovalAmount > 0.01;
+  mouthOvalInterior.scale.set(ovalScaleX, ovalScaleY, 1);
+  mouthOvalInterior.position.y = mouthOval.position.y;
+  mouthOvalInterior.rotation.z = mouthOval.rotation.z;
+  mouthDarkMat.opacity = Math.max(mr.dAmount, mr.oAmount, mr.ovalAmount);
 
   if (maskType === 'dolce') {
     dolceEyes.forEach((eyeGroup, index) => {
@@ -1074,10 +1141,13 @@ function applyPose(pose, time) {
       const openness = clamp(ep.open * (1 - Math.min(lidClosure[index], 0.78) * 0.9), 0.16, 1.45);
       // Damped coverage factor (Monster concept): the lid glides
       // toward its target instead of snapping with the pose.
+      const lidTarget = Math.max(lidClosure[index],
+        (1 - openness / 1.15) * 0.55);
       dolceLidFactors[index] = dampFactor(dolceLidFactors[index],
-        Math.max(lidClosure[index], (1 - openness / 1.15) * 0.55), 0.30);
+        lidTarget, lidTarget > dolceLidFactors[index]
+          ? blinkCalib.closeRate : blinkCalib.openRate);
       const lidParams = dolceLidRenderParams(
-        dolceLidFactors[index], pose.eyelid.heaviness);
+        dolceLidFactors[index], pose.eyelid.heaviness, wideAmt);
       // Upper lid only: as it lowers, the lower eye squashes slightly
       // upward to meet it (bottom rises, top stays), no lower lid.
       const squash = lidParams.lowerSquash;
@@ -1154,12 +1224,36 @@ function applyPose(pose, time) {
     dolceBlushMaterial.opacity = 0.35 + pose.cheek.blush * 0.65;
     dolceCheeks.forEach(cheek => cheek.scale.set(
       0.125 * pose.cheek.size, 0.068 * pose.cheek.size, 0.016));
-    // Dolce mouth stays closed, including while speaking (original rule).
-    const speakingPulse = speaking && !reducedMotion ? 1 + 0.035 * Math.sin(time * 7) : 1;
-    dolceMouth.scale.set(
-      speakingPulse * (0.8 + mp.width * 0.25),
-      speakingPulse * (0.75 + Math.abs(mp.curve) * 0.4), 1);
-    dolceMouth.rotation.z = mp.asymmetry * 0.15 + (mp.curve < 0 ? 0.12 : 0);
+    // Dolce: selected shape is only a positive accent. Neutral is a
+    // soft straight line, sadness a frown, speech a small oval that
+    // follows the same envelope as Con viso and closes in pauses/end.
+    const dmp = dolceMouthRenderParams(mp, speech);
+    const selectedScale = 0.25 + dmp.selectedAmount * 0.75;
+    dolceMouth.scale.set(0.92 + dmp.width * 0.28, 1.12, 1);
+    dolceMouth.rotation.z = dmp.asymmetry * 0.15;
+    dolceSmileGroup.visible = mouthType === 'sorrisetto' && dmp.selectedAmount > 0.03;
+    heartGroup.visible = mouthType === 'cuoricino' && dmp.selectedAmount > 0.03;
+    catGroup.visible = mouthType === 'gattino' && dmp.selectedAmount > 0.03;
+    [dolceSmileGroup, heartGroup, catGroup].forEach(group => {
+      group.scale.set(selectedScale,
+        Math.max(0.08, dmp.selectedAmount) * (1 - dmp.ovalAmount * 0.35), 1);
+      group.position.y = dmp.ovalAmount * 0.018;
+    });
+    const lineAmount = Math.max(dmp.neutralAmount, dmp.frownAmount);
+    dolceMouthLine.visible = lineAmount > 0.03;
+    dolceMouthLineMat.opacity = clamp(lineAmount, 0, 1);
+    dolceMouthLine.scale.set(0.82 + dmp.width * 0.22,
+      (dmp.curve < 0 ? -1 : 1) * dmp.arcDepth, 1);
+    dolceMouthLine.position.y = 0.012 + dmp.ovalAmount * 0.020;
+    dolceMouthOval.visible = dmp.ovalAmount > 0.02;
+    dolceMouthDarkMat.opacity = dmp.ovalAmount;
+    const dolceOvalY = 0.28 + dmp.open * 0.95;
+    dolceMouthOval.scale.set(0.82 + dmp.width * 0.24, dolceOvalY, 1);
+    dolceMouthOval.position.y = -0.004 - dmp.open * 0.030;
+    dolceMouthOvalOutline.visible = dmp.ovalAmount > 0.02;
+    dolceMouthOvalOutlineMat.opacity = dmp.ovalAmount;
+    dolceMouthOvalOutline.scale.copy(dolceMouthOval.scale);
+    dolceMouthOvalOutline.position.y = dolceMouthOval.position.y;
   }
 
   const amp = reducedMotion ? 0 : pose.motionAmp;
@@ -1204,7 +1298,7 @@ window.__robottinoLab = {
   },
   getState: () => ({
     baselineEmotion, heldAction, emotionIntensity, maskType, eyelashesEnabled,
-    pose: displayedPose, resolved: resolvedEmotion
+    pose: displayedPose, resolved: resolvedEmotion, speechBlend, speechTime, speech: lastSpeech
   })
 };
 

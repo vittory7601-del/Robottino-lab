@@ -58,7 +58,7 @@ export const EMOTION_CATALOG = {
       ...bothSimple({ top: 0, bottom: 0, curve: 0.28 }),
       eyelid: { heaviness: 0.32 }, eyelashes: { amount: 0.92, length: 1.04, curl: 0.4 },
       ...bothBrows({ lift: 0.05, curve: 0.3 }),
-      mouth: { curve: 0.38, width: 0.82 },
+      mouth: { curve: 0.16, width: 0.82 },
       cheek: { blush: 0.18 },
       head: { pitch: 0.04, bobAmp: 0.006, bobFreq: 0.28, swayAmp: 0.004, swayFreq: 0.18 },
       motionAmp: 0.55
@@ -207,14 +207,14 @@ export const EMOTION_CATALOG = {
     simpleEyeR: { top: 0.30, topTilt: 0.22, bottom: 0.08, radius: 0.60 },
     browL: { lift: 0.85, curve: 0.6, gap: 1.2 },
     browR: { lift: 0.25, curve: 0.35 },
-    mouth: { curve: 0.3, open: 0.18, width: 0.78, asymmetry: 0.3 },
+    mouth: { curve: 0.12, open: 0.14, width: 0.78, asymmetry: 0.42 },
     gaze: { x: 0.55, y: 0.15 },
     head: { tilt: 0.3, yaw: 0.22, bobAmp: 0.006, bobFreq: 0.7, swayAmp: 0.008, swayFreq: 0.5 }, motionAmp: 0.9
   }, ['question'], 'lean-in', 380, 'smooth', [3200, 6000]),
   interesse: emo('Interesse', 'curiosita', {
     ...bothEyes({ open: 1.12, width: 1.05, height: 1.12 }),
     ...bothBrows({ lift: 0.45, curve: 0.45, gap: 1.05 }),
-    mouth: { curve: 0.32, width: 0.85 },
+    mouth: { curve: 0.18, width: 0.85 },
     gaze: { x: 0.2, y: 0.1 },
     head: { tilt: 0.12, yaw: 0.12, pitch: -0.04, bobAmp: 0.004, bobFreq: 0.5 }, motionAmp: 0.65
   }, ['sparkles', 'question'], 'lean-in', 420, 'smooth', [3000, 5800]),
@@ -238,7 +238,7 @@ export const EMOTION_CATALOG = {
   concentrazione: emo('Concentrazione', 'pensiero', {
     ...bothEyes({ open: 0.72, width: 1.02, height: 0.8 }),
     ...bothBrows({ lift: -0.22, innerTilt: -0.5, outerTilt: 0.25, curve: -0.35, gap: 0.82 }),
-    mouth: { curve: 0.02, width: 0.72, y: -0.06 },
+    mouth: { curve: 0, width: 0.72, y: -0.06 },
     gaze: { x: 0, y: -0.1 },
     head: { pitch: 0.1, bobAmp: 0.002, bobFreq: 0.3, swayAmp: 0.002, swayFreq: 0.2 }, motionAmp: 0.3
   }, [], 'breathing', 520, 'gentle', [3800, 7000]),
@@ -246,7 +246,7 @@ export const EMOTION_CATALOG = {
     ...bothEyes({ open: 0.92, width: 1, height: 0.96 }),
     browL: { lift: 0.55, curve: 0.45, gap: 1.1 },
     browR: { lift: 0.1, innerTilt: -0.2, curve: 0.15 },
-    mouth: { curve: 0.08, width: 0.78, asymmetry: 0.55 },
+    mouth: { curve: 0.02, width: 0.78, asymmetry: 0.55 },
     gaze: { x: 0.55, y: 0.5 },
     head: { tilt: 0.2, yaw: 0.16, pitch: -0.05, bobAmp: 0.004, bobFreq: 0.4, swayAmp: 0.005, swayFreq: 0.3 }, motionAmp: 0.5
   }, ['ellipsis', 'question'], 'slow-sway', 560, 'gentle', [3000, 6000]),
@@ -254,7 +254,7 @@ export const EMOTION_CATALOG = {
     ...bothEyes({ open: 0.58, width: 0.98, height: 0.68 }),
     eyelid: { heaviness: 0.72 },
     ...bothBrows({ lift: -0.08, curve: 0.05, gap: 0.92 }),
-    mouth: { curve: -0.08, width: 0.85, asymmetry: 0.4, y: -0.1 },
+    mouth: { curve: -0.14, width: 0.85, asymmetry: 0.4, y: -0.1 },
     gaze: { x: -0.55, y: -0.1 },
     head: { tilt: -0.12, pitch: 0.12, bobAmp: 0.004, bobFreq: 0.25, swayAmp: 0.008, swayFreq: 0.2 }, motionAmp: 0.35
   }, ['ellipsis'], 'slow-sway', 700, 'gentle', [1400, 2800]),
@@ -263,7 +263,7 @@ export const EMOTION_CATALOG = {
     ...bothSimple({ top: 0.10, bottom: 0.06, curve: -0.15 }),
     eyelid: { heaviness: 1 }, eyelashes: { amount: 1.05, length: 1.12, curl: 0.25 },
     ...bothBrows({ lift: -0.05, curve: 0.15 }),
-    mouth: { curve: 0.12, open: 0.3, width: 0.6, oShape: 1, y: -0.08 },
+    mouth: { curve: 0, open: 0.28, width: 0.6, oShape: 0.72, y: -0.08 },
     gaze: { x: 0, y: -0.4 },
     head: { pitch: 0.3, bobAmp: 0.016, bobFreq: 0.32, swayAmp: 0.01, swayFreq: 0.22 }, motionAmp: 0.5
   }, ['sleep-z'], 'breathing', 850, 'gentle', [1100, 2400]),
@@ -285,7 +285,7 @@ export const EMOTION_CATALOG = {
   imbarazzo: emo('Imbarazzo', 'imbarazzo', {
     ...bothEyes({ open: 0.88, width: 1, height: 0.94, y: -0.04 }),
     ...bothBrows({ lift: 0.6, innerTilt: 0.75, outerTilt: -0.3, curve: -0.15, gap: 1.12 }),
-    mouth: { curve: 0.18, width: 0.68, asymmetry: 0.5, y: -0.08 },
+    mouth: { curve: 0.08, width: 0.68, asymmetry: 0.5, y: -0.08 },
     cheek: { blush: 1, size: 1.2 }, gaze: { x: 0.45, y: -0.45 },
     head: { tilt: 0.14, pitch: 0.16, yaw: 0.2, bobAmp: 0.005, bobFreq: 0.8, swayAmp: 0.008, swayFreq: 0.6 }, motionAmp: 0.7
   }, ['sweat', 'heart'], 'slow-sway', 420, 'smooth', [1800, 3600]),
@@ -293,7 +293,7 @@ export const EMOTION_CATALOG = {
     ...bothEyes({ open: 0.82, width: 0.99, height: 0.9, y: -0.05 }),
     eyelid: { heaviness: 0.3 }, eyelashes: { amount: 0.95, length: 1.05, curl: 0.45 },
     ...bothBrows({ lift: 0.45, innerTilt: 0.6, outerTilt: -0.25, curve: -0.05, gap: 1.08 }),
-    mouth: { curve: 0.32, width: 0.72, asymmetry: 0.25 },
+    mouth: { curve: 0.22, width: 0.72, asymmetry: 0.25 },
     cheek: { blush: 0.88, size: 1.12 }, gaze: { x: -0.35, y: -0.5 },
     head: { tilt: -0.16, pitch: 0.2, yaw: -0.18, bobAmp: 0.004, bobFreq: 0.5, swayAmp: 0.006, swayFreq: 0.38 }, motionAmp: 0.5
   }, ['heart'], 'slow-sway', 600, 'gentle', [1700, 3400]),
@@ -303,7 +303,7 @@ export const EMOTION_CATALOG = {
     pose: {
       ...bothEyes({ open: 1.14, width: 1.08, height: 1.16 }),
       ...bothBrows({ lift: 0.48, curve: 0.45, gap: 1.1 }),
-      mouth: { curve: 0.28, width: 0.72 },
+      mouth: { curve: 0.02, width: 0.72 },
       head: { tilt: 0.24, yaw: 0.16, pitch: -0.03, bobAmp: 0.004, bobFreq: 0.5 },
       motionAmp: 0.7
     },
@@ -316,7 +316,7 @@ export const EMOTION_CATALOG = {
     pose: {
       ...bothEyes({ open: 1.06, width: 1.03, height: 1.06 }),
       ...bothBrows({ lift: 0.28, curve: 0.4 }),
-      mouth: { curve: 0.3, open: 0.62, width: 0.92 },
+      mouth: { curve: 0, open: 0, width: 0.88 },
       cheek: { blush: 0.25 },
       head: { bobAmp: 0.01, bobFreq: 1.6, swayAmp: 0.005, swayFreq: 0.8 },
       motionAmp: 1
@@ -454,6 +454,30 @@ function effectDescriptors(names, intensity) {
 }
 
 /**
+ * Held-action mouth composition (Betty, 25 Dec 2026). Ascolta and Parla
+ * must not overwrite the baseline emotion with a fixed little smile:
+ * listening softens the emotional mouth toward attentive neutral, and
+ * speaking keeps the baseline curvature/asymmetry while the renderer
+ * drives the synchronised opening envelope. Sad speech therefore opens
+ * under a frown/neutral line, never under a smile.
+ */
+function composeActionMouth(baselineMouth, actionName, intensity) {
+  const mouth = { ...baselineMouth };
+  if (actionName === 'ascolta') {
+    mouth.curve *= 0.55;
+    mouth.open = Math.min(mouth.open, 0.08);
+    mouth.oShape *= 0.35;
+    mouth.asymmetry *= 0.7;
+  } else if (actionName === 'parla') {
+    // Static pose value is only the speaking readiness; the frame-by-frame
+    // envelope in the renderer closes/opens it with pauses.
+    mouth.open = Math.max(mouth.open * 0.35, 0.22 + intensity * 0.28);
+    mouth.oShape *= 0.65;
+  }
+  return mouth;
+}
+
+/**
  * Resolve an intent into a stable render description: interpolated pose,
  * parametric effects, timing. Held actions compose over the baseline with
  * weight from intensity; Parla takes precedence over Ascolta when both are
@@ -475,8 +499,7 @@ export function resolveEmotionalIntent(intent) {
     const actionPose = makePose(primary.pose);
     // The action leads the face; the baseline emotion stays readable under it.
     pose = blendPoses(baselinePose, 0.45, actionPose, 0.55 + intensity * 0.45);
-    pose.mouth = { ...actionPose.mouth };
-    if (actionName === 'parla') pose.mouth.open = Math.max(pose.mouth.open, 0.35 + intensity * 0.4);
+    pose.mouth = composeActionMouth(baselinePose.mouth, actionName, intensity);
   } else {
     pose = applyIntensity(makePose(primary.pose), intensity);
     if (secondary && secondaryIntensity >= 0.25 && secondary.kind === 'emotion') {
@@ -486,8 +509,9 @@ export function resolveEmotionalIntent(intent) {
     if (secondary && secondary.kind === 'action' && secondaryIntensity >= 0.25) {
       actionName = intent.secondary;
       const actionPose = makePose(secondary.pose);
+      const baselineMouth = { ...pose.mouth };
       pose = blendPoses(pose, 0.5, actionPose, 0.5);
-      pose.mouth = { ...actionPose.mouth };
+      pose.mouth = composeActionMouth(baselineMouth, actionName, intensity);
     }
   }
 
@@ -509,7 +533,7 @@ export function resolveEmotionalIntent(intent) {
       eyeScaleX: pose.eyeL.width, eyeScaleY: pose.eyeL.height * pose.eyeL.open,
       browLift: pose.browL.lift * 0.04, browTilt: pose.browL.innerTilt * -0.3,
       mouthScale: pose.mouth.width,
-      mouth: pose.mouth.oShape > 0.5 ? 'o' : pose.mouth.open > 0.35 ? 'open' : pose.mouth.curve < 0 ? 'frown' : 'smile'
+      mouth: pose.mouth.oShape > 0.5 ? 'o' : pose.mouth.open > 0.35 ? 'open' : pose.mouth.curve <= -0.18 ? 'frown' : pose.mouth.curve >= 0.18 ? 'smile' : 'neutral'
     },
     effects: effectDescriptors(effectNames, intensity).map(effect => effect.name),
     effectDescriptors: effectDescriptors(effectNames, intensity),

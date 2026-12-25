@@ -48,7 +48,10 @@ export const NEUTRAL_POSE = Object.freeze({
   simpleEyeR: simpleEye(),
   browL: brow(),
   browR: brow(),
-  mouth: { curve: 0.15, open: 0, width: 1, asymmetry: 0, y: 0, oShape: 0 },
+  // True neutral mouth (Betty, 25 Dec 2026): an almost straight soft
+  // line at rest. A smile appears only with positive emotions; sadness,
+  // anger and worry curve down, surprise/fear open into an O.
+  mouth: { curve: 0, open: 0, width: 0.98, asymmetry: 0, y: 0, oShape: 0 },
   cheek: { blush: 0, size: 1 },
   // Small triangular nose (Betty, 24 Dec 2026): point 1 = soft
   // rounded triangle, 0 = rounder; scale stays small by clamp.
@@ -215,10 +218,45 @@ export function isTransitionDone(transition, now) {
   return !transition || now - transition.start >= transition.durationMs;
 }
 
-/** Blink closure envelope for a phase 0..1 (0 = open, 1 = fully closed). */
+/** Blink closure envelope for a phase 0..1 (0 = open, 1 = fully closed).
+ * Level-0 ARKit-reference calibration (Betty/Vera, 25 Dec 2026):
+ * eyeBlink-like timing only as a concept reference -- fast close,
+ * brief hold, slower reopen -- no camera, MediaPipe or live ARKit,
+ * and no copied code. Heaviness stretches the whole gesture via
+ * blinkCalibrationParams(); the envelope shape stays stylised. */
 export function blinkEnvelope(phase) {
   const p = clamp(phase, 0, 1);
-  return Math.sin(p * Math.PI);
+  const smooth = t => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); };
+  if (p < 0.38) return smooth(p / 0.38);
+  if (p < 0.52) return 1;
+  return 1 - smooth((p - 0.52) / 0.48);
+}
+
+/**
+ * Blink timing calibrated on ARKit coefficient concepts (Level 0):
+ * eyeBlink = full closure, eyeSquint = partial squeeze (lower lid),
+ * eyeWide = wide surprise opening that resists coverage. Light blink
+ * is quick, heavy/sleepy blink is slow with a longer partial phase,
+ * wide eyes blink a touch faster and stay more open. Values feed
+ * duration, squint and damping only; nothing is tracked live.
+ */
+export function blinkCalibrationParams(heaviness = 0, wide = 0) {
+  const heavy = clamp(Number(heaviness) || 0, 0, 1);
+  const wideAmt = clamp(Number(wide) || 0, 0, 1);
+  return {
+    heaviness: heavy,
+    wide: wideAmt,
+    durationMs: Math.round(clamp(175 + heavy * 300 - wideAmt * 25, 150, 480)),
+    winkDurationMs: Math.round(clamp(300 + heavy * 220 - wideAmt * 20, 260, 540)),
+    // eyeSquint concept: strongest at mid heaviness, light at rest.
+    squint: clamp(heavy * (1 - heavy) * 1.5 + heavy * 0.18, 0, 0.6),
+    // eyeWide concept: surprise coverage is resisted, never cancelled.
+    coverageResist: clamp(wideAmt * 0.30, 0, 0.30),
+    // Natural damping: close a little faster than reopen, slower
+    // overall when sleepy so it never feels nervous.
+    closeRate: clamp(0.34 - heavy * 0.12, 0.18, 0.36),
+    openRate: clamp(0.20 - heavy * 0.06, 0.12, 0.22)
+  };
 }
 
 /** Next blink delay in ms, uniform inside the emotion's interval. */
@@ -262,14 +300,16 @@ export function clampGaze(x, y) {
 }
 
 /**
- * Mouth rendering parameters — Betty's A+B choice (24 Dec 2026).
- * A (base): small thin luminous smile arc, subordinate to the eyes.
- * B (strong openings only): soft D mouth with dark interior, thin
- * outline and pink tongue. The A->B passage is continuous, driven by
- * the effective opening: D fades in between open 0.38 and 0.62
- * (smoothstep), and is suppressed for frowns (curve < -0.25) and for
- * the O shape, which stays a thin outline ring with dark interior.
- * Returns amounts in 0..1 the renderer cross-fades; no shape snapping.
+ * Mouth rendering parameters — Betty's A+B choice (24 Dec 2026),
+ * corrected to a true neutral base (25 Dec 2026).
+ * A (base): a thin luminous line whose signed curvature is continuous:
+ * curve 0 is an almost straight soft neutral line (no permanent little
+ * smile), positive curve smiles, negative curve frowns, all through the
+ * same arc geometry. B (strong positive openings only): soft D mouth
+ * with dark interior, thin outline and pink tongue. Neutral/sad speech
+ * opens as a soft dark oval under the neutral/frown line instead of
+ * turning into a smiling D. The O stays a thin outline ring.
+ * Amounts are 0..1 cross-fades; no shape snapping.
  */
 export const MOUTH_D_START = 0.38;
 export const MOUTH_D_FULL = 0.62;
@@ -283,10 +323,17 @@ export function mouthRenderParams(mouth = {}, openAmount = null) {
   const curve = clamp(Number(mouth.curve) || 0, -1, 1);
   const open = clamp(openAmount === null ? (Number(mouth.open) || 0) : openAmount, 0, 1);
   const oAmount = clamp(Number(mouth.oShape) || 0, 0, 1) * smoothstep(open, 0.15, 0.5);
-  const dAmount = curve < -0.25 || oAmount > 0.5
+  const dAmount = curve <= 0.18 || oAmount > 0.5
     ? 0
-    : smoothstep(open, MOUTH_D_START, MOUTH_D_FULL);
-  const arcAmount = clamp(1 - dAmount - oAmount, 0, 1);
+    : smoothstep(open, MOUTH_D_START, MOUTH_D_FULL)
+      * smoothstep(curve, 0.18, 0.42);
+  // Speaking/opening while neutral or sad: a soft oval interior, with
+  // the neutral/frown arc still readable above it. No tongue, no smile.
+  const ovalAmount = curve < 0.28
+    ? smoothstep(open, 0.14, 0.42) * (1 - oAmount)
+      * (1 - smoothstep(curve, 0.10, 0.28) * 0.55)
+    : 0;
+  const arcAmount = clamp(1 - dAmount - oAmount - ovalAmount * 0.45, 0, 1);
   return {
     curve,
     open,
@@ -294,15 +341,114 @@ export function mouthRenderParams(mouth = {}, openAmount = null) {
     asymmetry: clamp(Number(mouth.asymmetry) || 0, -1, 1),
     arcAmount,
     dAmount,
+    ovalAmount,
     oAmount,
-    tongueAmount: dAmount * smoothstep(open, 0.55, 0.85),
-    arcDepth: 0.25 + Math.abs(curve) * 0.75,
+    neutralAmount: clamp(1 - Math.abs(curve) / 0.22, 0, 1),
+    smileAmount: smoothstep(curve, 0.10, 0.55),
+    frownAmount: smoothstep(-curve, 0.10, 0.55),
+    tongueAmount: dAmount * smoothstep(open, 0.55, 0.85)
+      * smoothstep(curve, 0.25, 0.55),
+    // Near-zero depth at curve 0: a soft straight line, not a smile.
+    arcDepth: 0.035 + Math.abs(curve) * 0.76,
     // Mouth stays inside the mask plate (Betty, 24 Dec 2026): vertical
     // offset is clamped so even a full D keeps an inner margin.
     yOffset: clamp((Number(mouth.y) || 0) * 0.03, -0.012, 0.018)
   };
 }
 
+/**
+ * Visual speaking synchronisation (Betty, 25 Dec 2026). Without a real
+ * audio signal this is a simulated speech envelope for the existing
+ * Parla/TTS overlay, not phoneme lip-sync: irregular syllable-like
+ * openings, changing amplitude/width/roundness and brief phrase
+ * pauses. `amount` is the renderer's damped speaking blend, so the
+ * mouth opens when speech starts and closes smoothly when it ends.
+ * The baseline emotion keeps its curvature: sad speech opens under a
+ * frown/neutral line and never becomes a little smile.
+ */
+export function speakingMouthParams(mouth = {}, time = 0, amount = 1, intensity = 0.6) {
+  const t = Math.max(0, Number(time) || 0);
+  const blend = clamp(Number(amount) || 0, 0, 1);
+  const energy = clamp(Number(intensity) || 0, 0, 1);
+  const baseCurve = clamp(Number(mouth.curve) || 0, -1, 1);
+  const baseWidth = clamp(Number(mouth.width) || 0.92, 0.4, 1.5);
+  const baseAsymmetry = clamp(Number(mouth.asymmetry) || 0, -1, 1);
+  const baseOpen = clamp(Number(mouth.open) || 0, 0, 1);
+  const baseOShape = clamp(Number(mouth.oShape) || 0, 0, 1);
+
+  // Irregular syllables: two detuned rhythms plus a slow amplitude drift.
+  const syllablePhase = t * 2.18 + 0.16 * Math.sin(t * 2 * Math.PI * 0.37);
+  const syllable = Math.pow(0.5 + 0.5 * Math.sin(syllablePhase * Math.PI * 2 - 0.7), 1.55);
+  const accent = 0.68 + 0.32 * Math.sin(t * 2 * Math.PI * 0.53 + 1.1);
+  // Phrase gate: about 2.65 s of speech, then a brief closing pause.
+  const phrase = t % 3.25;
+  const phraseGate = smoothstep(phrase, 0, 0.10)
+    * (1 - smoothstep(phrase, 2.62, 2.86));
+  const microPause = 0.82 + 0.18 * Math.sin(t * 2 * Math.PI * 1.31 + 0.4);
+  const envelope = clamp(syllable * accent * phraseGate * microPause, 0, 1);
+  const pause = phraseGate < 0.08;
+
+  const speechOpen = clamp(0.02 + envelope * (0.42 + energy * 0.50), 0, 0.94);
+  const open = clamp(baseOpen * (1 - blend) + speechOpen * blend, 0, 1);
+  // Positive mouths relax a little while articulating; negative/neutral
+  // curvature is preserved, so sad speech cannot turn into a smile.
+  const speakingCurve = baseCurve > 0
+    ? baseCurve + (Math.min(baseCurve, 0.48) - baseCurve) * envelope * 0.45
+    : baseCurve * (1 - envelope * 0.08);
+  const curve = clamp(baseCurve * (1 - blend) + speakingCurve * blend, -1, 1);
+  const roundness = clamp(Math.pow(Math.max(0, Math.sin(t * 2 * Math.PI * 0.71 + 0.8)), 3)
+    * envelope, 0, 1);
+  const width = clamp(baseWidth * (1 + blend * (envelope * 0.10 - roundness * 0.16)), 0.4, 1.5);
+  const oShape = clamp(baseOShape * (1 - blend)
+    + Math.max(baseOShape * 0.55, roundness * 0.38) * blend, 0, 1);
+  return {
+    mouth: {
+      ...mouth,
+      curve,
+      open,
+      width,
+      asymmetry: clamp(baseAsymmetry + blend * Math.sin(t * 7.3) * 0.025, -1, 1),
+      oShape
+    },
+    envelope,
+    pause,
+    blend
+  };
+}
+
+/**
+ * Dolce mouth rendering amounts. The chosen personalisation
+ * (Cuoricino/Sorrisetto/Gattino) is an accent for positive emotion,
+ * not a permanent smile: neutral flattens it behind a soft straight
+ * line, sadness replaces it with a frown, and speaking opens a small
+ * oval while the emotional line remains readable.
+ */
+export function dolceMouthRenderParams(mouth = {}, speech = null) {
+  const curve = clamp(Number(mouth.curve) || 0, -1, 1);
+  const open = clamp(Number(mouth.open) || 0, 0, 1);
+  const speaking = clamp(Number(speech?.blend) || 0, 0, 1);
+  const envelope = clamp(Number(speech?.envelope) || 0, 0, 1);
+  const positive = smoothstep(curve, 0.08, 0.52);
+  const frown = smoothstep(-curve, 0.08, 0.52);
+  const neutral = clamp(1 - Math.abs(curve) / 0.24, 0, 1);
+  const ovalAmount = clamp(Math.max(
+    smoothstep(open, 0.14, 0.44) * (curve < 0.30 ? 1 : 0.35),
+    speaking * smoothstep(open, 0.08, 0.38)
+  ), 0, 1);
+  return {
+    curve,
+    open,
+    width: clamp(Number(mouth.width) || 0.92, 0.4, 1.5),
+    asymmetry: clamp(Number(mouth.asymmetry) || 0, -1, 1),
+    selectedAmount: clamp(positive * (1 - ovalAmount * 0.72), 0, 1),
+    neutralAmount: clamp(neutral * (1 - ovalAmount * 0.35), 0, 1),
+    frownAmount: clamp(frown * (1 - ovalAmount * 0.25), 0, 1),
+    ovalAmount,
+    speaking,
+    envelope,
+    arcDepth: 0.04 + Math.abs(curve) * 0.72
+  };
+}
 
 /** Face plate bounds in head space; the mouth must stay inside them. */
 export const MASK_PLATE_BOUNDS = Object.freeze({
@@ -316,19 +462,22 @@ export function mouthExtents(mouth = {}, openAmount = null) {
   const cy = MOUTH_GROUP_Y + mr.yOffset;
   const dScaleY = 0.55 + mr.open * 0.60;
   const halfWidth = Math.max(
-    0.080 * mr.width + 0.013,
+    0.115 * mr.width + 0.016,
     0.095 * mr.width + 0.0095,
-    0.033 * (0.75 + mr.open * 0.45) + 0.011
+    0.033 * (0.75 + mr.open * 0.45) + 0.011,
+    0.058 * mr.width + 0.010
   ) + Math.abs(mr.asymmetry) * 0.016;
   const bottom = Math.min(
-    cy + 0.012 - 0.080 * mr.arcDepth - 0.013,
+    cy + 0.012 - 0.115 * mr.arcDepth - 0.016,
     cy + 0.012 - 0.085 * dScaleY - 0.0095,
-    cy - 0.018 - 0.033 * 1.25 * (0.75 + mr.open * 0.45) - 0.011
+    cy - 0.018 - 0.033 * 1.25 * (0.75 + mr.open * 0.45) - 0.011,
+    cy - 0.020 - (0.018 + mr.open * 0.040) - 0.010
   );
   const top = Math.max(
-    cy + 0.012 + 0.013,
+    cy + 0.012 + 0.016,
     cy + 0.012 + 0.014 * dScaleY + 0.0095,
-    cy - 0.018 + 0.033 * 1.25 * (0.75 + mr.open * 0.45) + 0.011
+    cy - 0.018 + 0.033 * 1.25 * (0.75 + mr.open * 0.45) + 0.011,
+    cy - 0.020 + (0.018 + mr.open * 0.040) + 0.010
   );
   return { left: -halfWidth, right: halfWidth, bottom, top };
 }
@@ -388,9 +537,12 @@ export function dampFactor(current, target, rate = 0.22) {
   return clamp(c + (t - c) * clamp(rate, 0.01, 1), 0, 1);
 }
 
-export function dolceLidRenderParams(closure = 0, heaviness = 0) {
+export function dolceLidRenderParams(closure = 0, heaviness = 0, wide = 0) {
+  const calib = blinkCalibrationParams(heaviness, wide);
+  const heavyClosure = Math.pow(calib.heaviness, 1.12) * 0.80;
   const closed = clamp(Math.max(Number(closure) || 0,
-    (Number(heaviness) || 0) * 0.72), 0, 1);
+    heavyClosure - calib.coverageResist,
+    calib.squint * 0.42 - calib.coverageResist * 0.5), 0, 1);
   return {
     closure: closed,
     // Monster-style coverage factors 0..1, damped by the renderer.
@@ -403,7 +555,9 @@ export function dolceLidRenderParams(closure = 0, heaviness = 0) {
     // No visible lower lid in Dolce (Betty: "palpebre solo sopra").
     lowerCoverage: 0,
     // Light squash of the lower eye toward the upper lid, 0..0.16.
-    lowerSquash: clamp(closed * 0.16, 0, 0.16),
+    lowerSquash: clamp(closed * 0.12 + calib.squint * 0.06, 0, 0.16),
+    squint: calib.squint,
+    wide: calib.wide,
     // Thin pale anime fold: clearest open, softer as the lid lowers.
     foldOpacity: clamp(0.38 - closed * 0.16, 0.16, 0.42),
     // Iris/highlights dim under the lid instead of shining through.
@@ -484,14 +638,21 @@ export function browRenderParams(brow = {}, closure = 0, heaviness = 0,
 /**
  * Small triangular nose parameters (Betty, 24 Dec 2026): a soft
  * rounded triangle, clearly smaller than the old oval nose, always
- * well inside the mask plate between eyes and mouth.
+ * well inside the mask plate between eyes and mouth, raised higher
+ * above the mouth (Betty, 25 Dec 2026) without touching eyes.
  */
-export function noseRenderParams(nose = {}) {
+export const NOSE_Y = { viso: -0.335, dolce: -0.355 };
+export const MOUTH_Y = { viso: -0.448, dolce: -0.452 };
+export function noseRenderParams(nose = {}, mode = 'viso') {
   const scale = clamp(Number(nose.scale) || 1, 0.45, 1.15);
   const point = clamp(nose.point === undefined ? 1 : Number(nose.point), 0, 1);
+  const y = NOSE_Y[mode] ?? NOSE_Y.viso;
   return {
     scale,
     point,
+    y,
+    // Betty 25 Dec 2026: nose higher above the mouth, clear gap.
+    mouthGap: y - (MOUTH_Y[mode] ?? MOUTH_Y.viso),
     halfWidth: 0.030 * scale * (1 - point * 0.12),
     topY: 0.021 * scale,
     tipY: -(0.020 + point * 0.015) * scale,
