@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import {
   EMOTION_CATALOG, EFFECT_CATALOG, MAX_EFFECTS,
   createEmotionalIntent, resolveEmotionalIntent, resolveEmotionalState,
-  resolveEmotionName, EMOTION_SYNONYMS
+  resolveEmotionName, EMOTION_SYNONYMS,
+  MIXED_PRESETS, ANTI_CONTRADICTION_NOTES,
+  normalizeMixWeights, normalizeTimingControls,
+  createMixedIntent, resolveMixedIntent
 } from '../src/emotion-engine.js';
 import {
   NEUTRAL_POSE, makePose, clampPose, applyIntensity, interpolatePose,
@@ -612,4 +615,113 @@ test('occhi Dolce rimpiccioliti del 20% (Betty 25 dic): scala coerente', () => {
     'sopracciglia proporzionate agli occhi 80%');
   assert.ok(browClosed.yOffset < brow.yOffset,
     'sopracciglia accompagnano ancora la chiusura');
+});
+
+test('emozioni miste: preset Betty, pesi normalizzati a 100', () => {
+  assert.deepEqual(MIXED_PRESETS.map(p => [p.primary, p.secondary, p.primaryWeight, p.secondaryWeight]), [
+    ['gioia', 'sorpresa', 70, 30],
+    ['tristezza', 'affetto', 60, 40],
+    ['curiosita', 'confusione', 50, 50]
+  ]);
+  assert.deepEqual(normalizeMixWeights(70, 30), { primaryWeight: 70, secondaryWeight: 30 });
+  assert.deepEqual(normalizeMixWeights(70, 70), { primaryWeight: 50, secondaryWeight: 50 });
+  assert.deepEqual(normalizeMixWeights(2, 1), { primaryWeight: 67, secondaryWeight: 33 });
+  assert.deepEqual(normalizeMixWeights(0, 0), { primaryWeight: 100, secondaryWeight: 0 });
+  assert.deepEqual(normalizeMixWeights(-5, Number.NaN), { primaryWeight: 100, secondaryWeight: 0 });
+  for (const preset of MIXED_PRESETS) {
+    const resolved = resolveMixedIntent(createMixedIntent({ ...preset, intensity: 1 }));
+    assert.equal(resolved.primaryWeight + resolved.secondaryWeight, 100, preset.id);
+    assert.ok(resolved.label.includes(`${preset.primaryWeight}%`), resolved.label);
+    assert.ok(resolved.effectDescriptors.length <= MAX_EFFECTS, preset.id);
+  }
+});
+
+test('miscela: posa tra le due emozioni, anti-contraddizione dominante', () => {
+  const gioiaSorpresa = resolveMixedIntent(createMixedIntent({
+    primary: 'gioia', secondary: 'sorpresa', primaryWeight: 70, secondaryWeight: 30, intensity: 1
+  }));
+  assert.ok(gioiaSorpresa.pose.mouth.curve > 0.4, 'sorriso gioia resta dominante');
+  assert.ok(gioiaSorpresa.pose.eyeL.open > 1, 'occhi sorpresa allargano lo sguardo');
+  assert.deepEqual(gioiaSorpresa.effects, ['heart', 'exclamation'],
+    'un effetto per emozione, max due');
+  const tristeAffetto = resolveMixedIntent(createMixedIntent({
+    primary: 'tristezza', secondary: 'affetto', primaryWeight: 60, secondaryWeight: 40, intensity: 1
+  }));
+  assert.ok(tristeAffetto.pose.mouth.curve < 0,
+    'bocca segue tristezza dominante, non si appiattisce né sorride');
+  assert.ok(tristeAffetto.pose.cheek.blush > 0.3, 'affetto resta leggibile nelle guance');
+  assert.deepEqual(tristeAffetto.effects, ['tear', 'heart']);
+  const curiosaConfusa = resolveMixedIntent(createMixedIntent({
+    primary: 'curiosita', secondary: 'confusione', primaryWeight: 50, secondaryWeight: 50, intensity: 1
+  }));
+  assert.ok(Math.abs(curiosaConfusa.pose.mouth.asymmetry) > 0.3, 'asimmetria curiosità/confusione');
+  assert.ok(curiosaConfusa.effectDescriptors.length <= MAX_EFFECTS);
+  // Intensità globale 0: anche la miscela è neutra vera.
+  const zero = resolveMixedIntent(createMixedIntent({
+    primary: 'gioia', secondary: 'sorpresa', primaryWeight: 70, secondaryWeight: 30, intensity: 0
+  }));
+  assert.deepEqual(zero.pose, clampPose(NEUTRAL_POSE));
+  assert.equal(zero.effectDescriptors.length, 0);
+  // Senza secondaria: identica alla singola emozione.
+  const single = resolveMixedIntent(createMixedIntent({ primary: 'felice', intensity: 1 }));
+  assert.equal(single.secondaryWeight, 0);
+  assert.equal(single.label, 'Felice');
+  assert.ok(ANTI_CONTRADICTION_NOTES.length >= 3);
+});
+
+test('Ascolta/Parla held sopra la miscela, bocca emotiva conservata', () => {
+  const speaking = resolveMixedIntent(createMixedIntent({
+    primary: 'tristezza', secondary: 'affetto', primaryWeight: 60, secondaryWeight: 40,
+    intensity: 1, action: 'parla'
+  }));
+  assert.equal(speaking.action, 'parla');
+  assert.ok(speaking.pose.mouth.curve < 0, 'triste+affetto che parla: niente sorrisetto imposto');
+  assert.ok(speaking.pose.mouth.open >= 0.4, 'prontezza parla sopra la miscela');
+  assert.ok(speaking.effectDescriptors.length <= MAX_EFFECTS);
+  const listening = resolveMixedIntent(createMixedIntent({
+    primary: 'gioia', secondary: 'sorpresa', primaryWeight: 70, secondaryWeight: 30,
+    intensity: 0.8, action: 'ascolta'
+  }));
+  assert.equal(listening.action, 'ascolta');
+  assert.ok(listening.pose.cheek.blush > 0, 'miscela resta leggibile sotto Ascolta');
+});
+
+test('controlli tempi: validati, velocità comparsa, durata/dissolvenza/ritorno', () => {
+  assert.deepEqual(normalizeTimingControls({}), {
+    holdMs: 5000, transitionSpeed: 1, fadeMs: 900, autoReturn: false
+  });
+  assert.deepEqual(normalizeTimingControls({
+    holdMs: 999999, transitionSpeed: 99, fadeMs: -50, autoReturn: 'si'
+  }), { holdMs: 30000, transitionSpeed: 3, fadeMs: 0, autoReturn: false });
+  assert.equal(normalizeTimingControls({ autoReturn: true }).autoReturn, true);
+  const base = resolveMixedIntent(createMixedIntent({ primary: 'sorpresa', intensity: 1 }));
+  const fast = resolveMixedIntent(createMixedIntent({
+    primary: 'sorpresa', intensity: 1,
+    controls: { transitionSpeed: 2, holdMs: 8000, fadeMs: 1500, autoReturn: true }
+  }));
+  assert.equal(fast.timing.transitionMs, Math.round(base.timing.transitionMs / 2));
+  assert.equal(fast.timing.holdMs, 8000);
+  assert.equal(fast.timing.fadeMs, 1500);
+  assert.equal(fast.timing.autoReturn, true);
+  assert.equal(fast.durationMs, 8000);
+  const slow = resolveMixedIntent(createMixedIntent({
+    primary: 'sorpresa', intensity: 1, controls: { transitionSpeed: 0.5 }
+  }));
+  assert.equal(slow.timing.transitionMs, base.timing.transitionMs * 2);
+});
+
+test('API stato validata: miscela e controlli, nomi non validi rifiutati', () => {
+  const resolved = resolveEmotionalState({
+    emotion: 'felicità', secondary: 'sorpresa',
+    primaryWeight: 70, secondaryWeight: 30, intensity: 0.9,
+    action: 'parla', controls: { autoReturn: true, holdMs: 4000 }
+  });
+  assert.equal(resolved.primary, 'gioia');
+  assert.equal(resolved.action, 'parla');
+  assert.equal(resolved.primaryWeight, 70);
+  assert.equal(resolved.timing.autoReturn, true);
+  assert.throws(() => createMixedIntent({ primary: 'parla' }));
+  assert.throws(() => createMixedIntent({ primary: 'gioia', secondary: 'ascolta' }));
+  assert.throws(() => createMixedIntent({ primary: 'gioia', action: 'felice' }));
+  assert.throws(() => createMixedIntent({ primary: 'inesistente' }));
 });
