@@ -4,7 +4,7 @@ import {
   NEUTRAL_POSE, createTransition, sampleTransition, isTransitionDone,
   blinkEnvelope, nextBlinkDelay, clampGaze, clamp, mouthRenderParams,
   eyelashRenderParams, donutEyeRenderParams, dolceLidRenderParams,
-  noseRenderParams, simpleEyeRenderParams, dampFactor
+  noseRenderParams, simpleEyeRenderParams, dampFactor, browRenderParams
 } from './face-pose.js';
 import './style.css';
 
@@ -408,27 +408,80 @@ const lowerLidMat = new THREE.MeshStandardMaterial({
   eyes.push(eye);
   head.add(eye);
 });
+// Natural brows (Betty, 24 Dec 2026): a soft tapered ribbon following
+// a curve (inner end, arch, outer end), rebuilt each frame from
+// damped browRenderParams so brows accompany lid/eye/emotion movement
+// continuously instead of rotating as rigid segments. Ends taper to
+// fine points; thickness peaks at the arch. Never a second eye.
+const BROW_SEGMENTS = 24;
+function makeBrowRibbon(material, name) {
+  const count = (BROW_SEGMENTS + 1) * 2;
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position',
+    new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+  const index = [];
+  for (let i = 0; i < BROW_SEGMENTS; i++) {
+    const a = i * 2;
+    index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+  }
+  geometry.setIndex(index);
+  const brow = new THREE.Mesh(geometry, material);
+  brow.name = name;
+  brow.frustumCulled = false;
+  return brow;
+}
+function updateBrowRibbon(brow, side, bp) {
+  const pos = brow.geometry.attributes.position;
+  const pointAt = t => {
+    const x = side * bp.halfLength * (2 * t - 1);
+    const y = bp.innerY + (bp.outerY - bp.innerY) * t
+      + bp.archY * Math.pow(Math.sin(Math.PI * t), 0.9);
+    return [x, y];
+  };
+  for (let i = 0; i <= BROW_SEGMENTS; i++) {
+    const t = i / BROW_SEGMENTS;
+    const [x, y] = pointAt(t);
+    const [x2, y2] = pointAt(Math.min(1, t + 0.02));
+    const [x1, y1] = pointAt(Math.max(0, t - 0.02));
+    let dx = x2 - x1, dy = y2 - y1;
+    const len = Math.hypot(dx, dy) || 1;
+    dx /= len; dy /= len;
+    const taperProfile = bp.taper
+      + (1 - bp.taper) * Math.pow(Math.sin(Math.PI * clamp(t, 0.001, 0.999)), 0.55);
+    const half = bp.halfThick * taperProfile;
+    pos.setXYZ(i * 2, x - dy * half, y + dx * half, 0);
+    pos.setXYZ(i * 2 + 1, x + dy * half, y - dx * half, 0);
+  }
+  pos.needsUpdate = true;
+  brow.geometry.computeBoundingSphere();
+}
+// Damped brow state per brow (Con viso L/R, Dolce L/R), gliding toward
+// the target params each frame like the eyelid factors.
+const browCurrent = [null, null, null, null];
+function dampedBrow(slot, target) {
+  if (!browCurrent[slot]) { browCurrent[slot] = { ...target }; return target; }
+  const cur = browCurrent[slot];
+  for (const key of Object.keys(target)) {
+    if (typeof target[key] === 'number') {
+      cur[key] += (target[key] - cur[key]) * 0.22;
+    }
+  }
+  return cur;
+}
 const face = new THREE.Group();
 face.name = 'FaceFeatures';
 const brows = [];
 const browMaterial = new THREE.MeshStandardMaterial({
   color: srgb('#b9eaff'), emissive: srgb('#397fa8'),
-  emissiveIntensity: 0.28, metalness: 0, roughness: 0.48
+  emissiveIntensity: 0.28, metalness: 0, roughness: 0.48,
+  side: THREE.DoubleSide
 });
 [-1, 1].forEach(side => {
-  // Short, tapered-looking slanted strokes: deliberately unlike the rounded eye arcs.
-  const points = [
-    new THREE.Vector3(-side * 0.095, -0.018, 0),
-    new THREE.Vector3(-side * 0.025, 0.012, 0),
-    new THREE.Vector3(side * 0.085, 0.050, 0)
-  ];
-  const curve = new THREE.CatmullRomCurve3(points);
-  const geometry = new THREE.TubeGeometry(curve, 18, 0.012, 6, false);
-  const brow = mesh(face, geometry, browMaterial,
-    side < 0 ? 'LeftBrow' : 'RightBrow',
-    [side * 0.30, -0.098, 0.3749]);
-  brow.rotation.z = side * -0.12;
+  const brow = makeBrowRibbon(browMaterial,
+    side < 0 ? 'LeftBrow' : 'RightBrow');
+  brow.position.set(side * 0.30, -0.098, 0.3749);
   brow.userData.side = side;
+  face.add(brow);
   brows.push(brow);
 });
 // Small soft triangular nose (Betty, 24 Dec 2026): rounded corners,
@@ -608,16 +661,18 @@ const dolceHair = new THREE.Group();
 dolceFace.add(dolceHair);
 const dolceBrows = [];
 const dolceBrowMat = new THREE.MeshStandardMaterial({
-  color: srgb('#8a5a3b'), roughness: 0.7 });
+  // Warm brown readable on the blue mask while adherent to the
+  // upper eyelid (Betty 22:07), distinct from dark fringe/lashes.
+  color: srgb('#9a6535'), roughness: 0.7, side: THREE.DoubleSide });
 [-1, 1].forEach(side => {
   // Small thin Dolce brows (Betty, 24 Dec 2026): in front of the fringe
   // so they read clearly, short and thin so they never look like eyes
-  // or lashes; animated by the same brow channels, more gently.
-  const brow = mesh(dolceFace, new THREE.TorusGeometry(0.078, 0.0145, 8, 24, Math.PI), dolceBrowMat,
-    side < 0 ? 'DolceLeftBrow' : 'DolceRightBrow',
-    [side * 0.30, -0.072, 0.188], [0.95, 0.50, 1]);
-  brow.rotation.z = side * -0.08;
+  // or lashes; natural tapered curve accompanying lid movement.
+  const brow = makeBrowRibbon(dolceBrowMat,
+    side < 0 ? 'DolceLeftBrow' : 'DolceRightBrow');
+  brow.position.set(side * 0.30, -0.055, 0.188);
   brow.userData.side = side;
+  dolceFace.add(brow);
   dolceBrows.push(brow);
 });
 const pinkMat = new THREE.MeshStandardMaterial({ color: srgb('#f49ac1'), roughness: 0.65 });
@@ -967,11 +1022,12 @@ function applyPose(pose, time) {
   const browPoses = [pose.browL, pose.browR];
   brows.forEach((brow, index) => {
     const side = brow.userData.side;
-    const bp = browPoses[index];
-    brow.position.set(side * 0.30,
-      -0.098 + bp.lift * 0.045 + (bp.gap - 1) * 0.035, 0.3749);
-    brow.rotation.z = side * (-0.12 - bp.innerTilt * 0.38 + bp.outerTilt * 0.18);
-    brow.scale.set(bp.length, bp.thickness / 0.18 * (0.75 + Math.abs(bp.curve) * 0.45), 1);
+    const bp = dampedBrow(index, browRenderParams(browPoses[index],
+      lidClosure[index], pose.eyelid.heaviness, gazeY, 'viso'));
+    brow.position.set(side * 0.30 + gazeX * 0.006,
+      -0.098 + bp.yOffset, 0.3749);
+    brow.rotation.z = eyePoses[index].tilt * side * 0.15;
+    updateBrowRibbon(brow, side, bp);
   });
 
   nose.scale.set(pose.nose.scale, pose.nose.scale, 1);
@@ -1084,11 +1140,14 @@ function applyPose(pose, time) {
     irisMat.emissiveIntensity = 0.35 * pose.iris.brightness;
     dolceBrows.forEach((brow, index) => {
       const side = brow.userData.side;
-      const bp = browPoses[index];
-      brow.position.set(side * 0.30,
-        -0.072 + bp.lift * 0.038 + (bp.gap - 1) * 0.028, 0.188);
-      brow.rotation.z = side * (-0.08 - bp.innerTilt * 0.32 + bp.outerTilt * 0.15);
-      brow.scale.set(0.95 * bp.length, 0.50 * (bp.thickness / 0.18), 1);
+      // Accompany the clip-plane lid: damped factor drives the brow
+      // down a little as the eye closes, up with gaze/surprise.
+      const bp = dampedBrow(2 + index, browRenderParams(browPoses[index],
+        dolceLidFactors[index], pose.eyelid.heaviness, gazeY, 'dolce'));
+      brow.position.set(side * 0.30 + gazeX * 0.005,
+        -0.055 + bp.yOffset, 0.188);
+      brow.rotation.z = eyePoses[index].tilt * side * 0.12;
+      updateBrowRibbon(brow, side, bp);
     });
     dolceNose.scale.set(0.72 * pose.nose.scale, 0.72 * pose.nose.scale, 1);
     dolceNose.rotation.z = pose.nose.tilt;
