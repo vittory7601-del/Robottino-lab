@@ -116,3 +116,10 @@ h2 { margin:0 0 4px; font-size:19px; font-weight:700; letter-spacing:-.02em; }
 @media(prefers-reduced-motion:reduce) {
   .emotion-mark { animation:none; opacity:.8; transform:none; }
 }
+
+.skin-palette-row button { display:inline-flex; align-items:center; gap:7px; }
+.skin-swatch { width:18px; height:18px; flex:0 0 auto; border:1px solid rgba(255,255,255,.55); border-radius:50%; box-shadow:inset 0 0 0 2px rgba(8,27,54,.18); }
+.skin-tools-row { margin-top:8px; }
+.skin-custom-label,.skin-file-label { display:inline-flex; align-items:center; gap:7px; min-height:36px; border:1px solid rgba(144,189,233,.25); border-radius:10px; padding:6px 10px; color:#dcecff; background:#17365d; cursor:pointer; font-size:12px; }
+.skin-custom-label input[type="color"] { width:34px; height:28px; }
+.skin-palette-note { margin:8px 0 0; color:#91afd2; font-size:11px; line-height:1.4; }

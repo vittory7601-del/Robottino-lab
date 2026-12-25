@@ -4,9 +4,15 @@ import {
   NEUTRAL_POSE, createTransition, sampleTransition, isTransitionDone,
   blinkEnvelope, nextBlinkDelay, clampGaze, clamp, mouthRenderParams,
   eyelashRenderParams, donutEyeRenderParams, dolceLidRenderParams,
+  DOLCE_EYE_SCALE, dolceEyeRenderParams,
   noseRenderParams, NOSE_Y, simpleEyeRenderParams, dampFactor, browRenderParams, blinkCalibrationParams,
   speakingMouthParams, dolceMouthRenderParams
 } from './face-pose.js';
+import {
+  DOLCE_SKIN_PRESETS, DEFAULT_DOLCE_SKIN, DOLCE_SKIN_STORAGE_KEY,
+  makeDolceSkinPalette, parseDolceSkinPaletteFile,
+  parseStoredDolceSkinPalette, serializeDolceSkinPalette, mixHexColors
+} from './dolce-skin-palette.js';
 import './style.css';
 
 const viewport = document.querySelector('#viewport');
@@ -113,6 +119,10 @@ scene.add(rim);
 
 const robot = new THREE.Group();
 scene.add(robot);
+// Optional ?rot=<degrees> initial view rotation for headless checks
+// (front/side/back screenshots); touch rotation stays unchanged.
+const initialRot = Number(new URLSearchParams(location.search).get('rot'));
+if (Number.isFinite(initialRot)) robot.rotation.y = initialRot * Math.PI / 180;
 const head = new THREE.Group();
 robot.add(head);
 
@@ -257,6 +267,21 @@ const headGeometry = new THREE.ExtrudeGeometry(headShape, {
 });
 headGeometry.translate(0, 0, 0.0455);
 mesh(head, headGeometry, shellMaterial, 'HeadShell', [0, -0.17, 0.0345]);
+
+// Uniform smoothed back of head (Betty, 25 Dec 2026: fill the nape,
+// then "dietro deve essere tutto più smussato e uniforme"). The shell
+// is an extruded frame with a front opening, so from behind/side the
+// head was hollow. Instead of a separate ellipsoid bump, this volume
+// follows the shell silhouette (same rounded-rectangle family, large
+// bevel) and overlaps the frame, giving one continuous rounded back
+// surface with soft side transitions and no visible oval insert.
+const headBackGeometry = new THREE.ExtrudeGeometry(
+  roundedRect(1.38, 0.98, 0.31), {
+    depth: 0.06, bevelEnabled: true, bevelThickness: 0.15,
+    bevelSize: 0.12, bevelSegments: 10, curveSegments: 36
+  });
+mesh(head, headBackGeometry, shellMaterial,
+  'HeadBackFill', [0, -0.17, -0.09]);
 
 // Original inset blue face plate.
 const faceGeometry = new THREE.ExtrudeGeometry(roundedRect(1.24, 0.70, 0.24), {
@@ -571,6 +596,7 @@ const irisMat = new THREE.MeshStandardMaterial({ color: srgb('#2563eb'), emissiv
 const pupilMat = new THREE.MeshStandardMaterial({ color: srgb('#1a120b'), roughness: 0.3 });
 const whiteMat = new THREE.MeshStandardMaterial({ color: srgb('#ffffff'), roughness: 0.35 });
 const sparkleMat = new THREE.MeshStandardMaterial({ color: srgb('#fff3b0'), emissive: srgb('#ffd93d'), emissiveIntensity: 0.9 });
+const dolceEyeParams = dolceEyeRenderParams();
 const dolceEyes = [];
 const dolceLashes = [];
 const dolceLashMat = new THREE.MeshStandardMaterial({
@@ -592,7 +618,8 @@ function addSparkle(parent, x, y, z, size, mat = sparkleMat) {
 }
 [-1, 1].forEach((side, eyeIndex) => {
   const eye = new THREE.Group();
-  eye.position.set(side * 0.30, -0.26, 0);
+  eye.position.set(side * dolceEyeParams.center.x, dolceEyeParams.center.y, 0);
+  eye.scale.set(DOLCE_EYE_SCALE, DOLCE_EYE_SCALE, 1);
   const sphere = new THREE.SphereGeometry(1, 20, 16);
   // Cloned materials clipped by this eye's upper plane only.
   const clipMat = base => { const m = base.clone(); m.clippingPlanes = [dolceClipPlanes[eyeIndex]]; m.clipShadows = true; dolceEyeClipMats[eyeIndex].push(m); return m; };
@@ -618,7 +645,8 @@ function addSparkle(parent, x, y, z, size, mat = sparkleMat) {
   // lower eye squashes slightly up to meet it.
   const lidGroup = new THREE.Group();
   lidGroup.name = side < 0 ? 'DolceLeftLid' : 'DolceRightLid';
-  lidGroup.position.set(side * 0.30, -0.26, 0.165);
+  lidGroup.position.set(side * dolceEyeParams.center.x, dolceEyeParams.center.y, 0.165);
+  lidGroup.scale.set(DOLCE_EYE_SCALE, DOLCE_EYE_SCALE, 1);
   // Monster-style cut: lid surface is mask blue, so it cuts the eye
   // fluidly instead of sitting on it as a pink cap (Betty NO to B).
   const lidMat = new THREE.MeshStandardMaterial({
@@ -655,7 +683,7 @@ function addSparkle(parent, x, y, z, size, mat = sparkleMat) {
 [-1, 1].forEach((side, index) => {
   const lashes = makeLashes(4, 0.0075, dolceLashMat.clone(),
     index === 0 ? 'DolceLeftLashes' : 'DolceRightLashes');
-  lashes.position.set(side * 0.30, -0.26, 0.158);
+  lashes.position.set(side * dolceEyeParams.center.x, dolceEyeParams.center.y, 0.158);
   dolceFace.add(lashes);
   dolceLashes.push(lashes);
 });
@@ -680,7 +708,7 @@ const dolceBrowMat = new THREE.MeshStandardMaterial({
   // or lashes; natural tapered curve accompanying lid movement.
   const brow = makeBrowRibbon(dolceBrowMat,
     side < 0 ? 'DolceLeftBrow' : 'DolceRightBrow');
-  brow.position.set(side * 0.30, -0.055, 0.188);
+  brow.position.set(side * dolceEyeParams.center.x, dolceEyeParams.browBaseY, 0.188);
   brow.userData.side = side;
   dolceFace.add(brow);
   dolceBrows.push(brow);
@@ -799,7 +827,92 @@ setIrisColor(irisColor);
 setHairColor(hairColor);
 setMouthType(mouthType);
 
+
+// Dolce skin palette (Betty, 25 Dec 2026): current look is default.
+// A chosen/loaded palette recolours only the Dolce face surface and
+// harmonises nose/blush; hair, eyes, mouth and identity stay unchanged.
+// The choice is saved locally on this device; reset returns to default.
+let dolceSkinPalette = DEFAULT_DOLCE_SKIN;
+let loadedDolceSkinPalettes = [];
+try {
+  dolceSkinPalette = parseStoredDolceSkinPalette(
+    window.localStorage.getItem(DOLCE_SKIN_STORAGE_KEY));
+} catch { dolceSkinPalette = DEFAULT_DOLCE_SKIN; }
+function updateMaskSurface() {
+  const useSkin = maskType === 'dolce' && !dolceSkinPalette.isDefault;
+  const face = useSkin ? dolceSkinPalette.face : plateColor;
+  maskMaterial.color.set(srgb(face));
+  maskMaterial.emissive.set(srgb(useSkin
+    ? mixHexColors(face, '#000000', 0.78) : face));
+  maskMaterial.emissiveIntensity = useSkin ? 0.35 : 1;
+  pinkMat.color.set(srgb(dolceSkinPalette.nose));
+  dolceBlushMaterial.color.set(srgb(dolceSkinPalette.blush));
+}
+function renderDolceSkinOptions() {
+  const row = document.querySelector('#dolce-skin-options');
+  if (!row) return;
+  row.replaceChildren();
+  [...DOLCE_SKIN_PRESETS, ...loadedDolceSkinPalettes].forEach(palette => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.dolceSkin = palette.id;
+    button.classList.toggle('active', palette.id === dolceSkinPalette.id
+      && palette.face === dolceSkinPalette.face);
+    const swatch = document.createElement('span');
+    swatch.className = 'skin-swatch';
+    swatch.style.background = palette.face;
+    swatch.setAttribute('aria-hidden', 'true');
+    button.append(swatch, document.createTextNode(palette.label));
+    button.addEventListener('click', () => setDolceSkinPalette(palette));
+    row.append(button);
+  });
+  const picker = document.querySelector('#dolce-skin-color');
+  if (picker && !dolceSkinPalette.isDefault) picker.value = dolceSkinPalette.face;
+  const status = document.querySelector('#dolce-skin-status');
+  if (status) status.textContent = dolceSkinPalette.isDefault
+    ? 'Default attuale attivo. La scelta resta salvata su questo dispositivo.'
+    : `Palette pelle attiva: ${dolceSkinPalette.label}. Salvata su questo dispositivo.`;
+}
+function setDolceSkinPalette(palette, { save = true } = {}) {
+  const normalized = makeDolceSkinPalette(palette);
+  if (!normalized) return;
+  dolceSkinPalette = normalized;
+  if (save) {
+    try {
+      if (normalized.isDefault) window.localStorage.removeItem(DOLCE_SKIN_STORAGE_KEY);
+      else window.localStorage.setItem(DOLCE_SKIN_STORAGE_KEY,
+        serializeDolceSkinPalette(normalized));
+    } catch { /* storage unavailable: palette still applies this session */ }
+  }
+  updateMaskSurface();
+  renderDolceSkinOptions();
+}
+document.querySelector('#dolce-skin-color')?.addEventListener('input', event =>
+  setDolceSkinPalette({ id: 'personalizzato', label: 'Personalizzato', face: event.target.value }));
+document.querySelector('#dolce-skin-reset')?.addEventListener('click', () =>
+  setDolceSkinPalette(DEFAULT_DOLCE_SKIN));
+document.querySelector('#dolce-skin-file')?.addEventListener('change', async event => {
+  const file = event.target.files?.[0];
+  const status = document.querySelector('#dolce-skin-status');
+  if (!file) return;
+  try {
+    const palettes = parseDolceSkinPaletteFile(await file.text());
+    if (!palettes.length) {
+      if (status) status.textContent = 'Palette non riconosciuta: usa un file JSON, TXT o CSS con colori #rrggbb.';
+      return;
+    }
+    loadedDolceSkinPalettes = palettes;
+    setDolceSkinPalette(palettes[0]);
+    if (status) status.textContent = `Palette caricata dal dispositivo: ${palettes.length} colori. Attiva ${palettes[0].label}.`;
+  } catch {
+    if (status) status.textContent = 'Non riesco a leggere quel file palette.';
+  } finally {
+    event.target.value = '';
+  }
+});
+
 // Colori personalizzabili del rivestimento esterno e della piastra frontale.
+let maskType = 'viso';
 let shellColor = '#7babfb';
 let plateColor = '#1447c8';
 function setShellColor(hex) {
@@ -813,8 +926,7 @@ function setShellColor(hex) {
 }
 function setPlateColor(hex) {
   plateColor = hex;
-  maskMaterial.color.set(srgb(hex));
-  maskMaterial.emissive.set(srgb(hex));
+  updateMaskSurface();
   const picker = document.querySelector('#plate-color');
   if (picker) picker.value = hex;
   document.querySelectorAll('[data-plate]').forEach(button =>
@@ -828,8 +940,9 @@ document.querySelector('#shell-color')?.addEventListener('input', event => setSh
 document.querySelector('#plate-color')?.addEventListener('input', event => setPlateColor(event.target.value));
 setShellColor(shellColor);
 setPlateColor(plateColor);
+renderDolceSkinOptions();
+updateMaskSurface();
 
-let maskType = 'viso';
 let eyelashesEnabled = true;
 function setEyelashes(enabled) {
   eyelashesEnabled = Boolean(enabled);
@@ -843,6 +956,7 @@ function setMaskType(type) {
   eyes.forEach(eye => { eye.visible = type !== 'dolce'; });
   face.visible = type === 'viso';
   dolceFace.visible = type === 'dolce';
+  updateMaskSurface();
   const dolceOptions = document.querySelector('#dolce-options');
   if (dolceOptions) dolceOptions.hidden = type !== 'dolce';
   document.querySelectorAll('[data-mask]').forEach(button =>
@@ -851,6 +965,17 @@ function setMaskType(type) {
 document.querySelectorAll('[data-mask]').forEach(button =>
   button.addEventListener('click', () => setMaskType(button.dataset.mask)));
 setMaskType('viso');
+// Optional preview parameters for headless checks, e.g.
+// ?mask=dolce&skin=medio (session only, does not overwrite saved choice).
+const previewParams = new URLSearchParams(location.search);
+const previewSkin = previewParams.get('skin');
+if (previewSkin) {
+  const preset = DOLCE_SKIN_PRESETS.find(item => item.id === previewSkin);
+  setDolceSkinPalette(preset || { id: 'anteprima', label: 'Anteprima', face: previewSkin }, { save: false });
+}
+if (['classica', 'viso', 'dolce'].includes(previewParams.get('mask'))) {
+  setMaskType(previewParams.get('mask'));
+}
 
 // Expression state: baseline emotion + held action, resolved by the engine
 // into a FacePose. The renderer only applies the pose to existing geometry.
@@ -1151,27 +1276,32 @@ function applyPose(pose, time) {
       // Upper lid only: as it lowers, the lower eye squashes slightly
       // upward to meet it (bottom rises, top stays), no lower lid.
       const squash = lidParams.lowerSquash;
-      eyeGroup.position.set((index === 0 ? -1 : 1) * 0.30 + ep.x * 0.04,
-        -0.26 + ep.y * 0.04 + squash * 0.11
-          + Math.max(0, 1 - openness) * 0.012, 0);
-      eyeGroup.scale.set(clamp(ep.width, 0.6, 1.35),
+      eyeGroup.position.set((index === 0 ? -1 : 1) * dolceEyeParams.center.x + ep.x * 0.04 * DOLCE_EYE_SCALE,
+        dolceEyeParams.center.y + ep.y * 0.04 * DOLCE_EYE_SCALE + squash * 0.11 * DOLCE_EYE_SCALE
+          + Math.max(0, 1 - openness) * 0.012 * DOLCE_EYE_SCALE, 0);
+      eyeGroup.scale.set(clamp(ep.width, 0.6, 1.35) * DOLCE_EYE_SCALE,
         clamp(ep.height * (1 - squash * 0.55
-          - Math.max(0, 1 - openness) * 0.10), 0.30, 1.45), 1);
+          - Math.max(0, 1 - openness) * 0.10), 0.30, 1.45) * DOLCE_EYE_SCALE, 1);
       // Clip plane in world space following the eye/head: keep below
-      // planeY, interpolated open 0.17 -> closed -0.13 by coverage.
+      // planeY, interpolated open 0.136 -> closed -0.104 by coverage
+      // (0.17 -> -0.13 scaled by the 80% Dolce eye, Betty 25 Dec).
       eyeGroup.updateWorldMatrix(true, false);
       const eyeWorld = new THREE.Vector3();
       eyeGroup.getWorldPosition(eyeWorld);
-      const planeLocalY = 0.17 + (-0.13 - 0.17) * clamp((lidParams.upperCoverage - 0.06) / 0.76, 0, 1);
+      const planeLocalY = (dolceEyeParams.clipOpenY
+        + (dolceEyeParams.clipClosedY - dolceEyeParams.clipOpenY)
+          * clamp((lidParams.upperCoverage - 0.06) / 0.76, 0, 1))
+        / DOLCE_EYE_SCALE;
       const planePoint = eyeGroup.localToWorld(new THREE.Vector3(0, planeLocalY, 0));
       const planeNormal = new THREE.Vector3(0, -1, 0).transformDirection(eyeGroup.matrixWorld).negate().negate();
       dolceClipPlanes[index].setFromNormalAndCoplanarPoint(planeNormal, planePoint);
       dolceEyeClipMats[index].forEach(m => { if (m.userData.isIris) m.emissiveIntensity = 0.35 * pose.iris.brightness * lidParams.irisDim; });
       const lidGroup = dolceLids[index];
-      lidGroup.position.set((index === 0 ? -1 : 1) * 0.30 + ep.x * 0.04,
-        -0.26 + ep.y * 0.04, 0.165);
+      lidGroup.position.set((index === 0 ? -1 : 1) * dolceEyeParams.center.x + ep.x * 0.04 * DOLCE_EYE_SCALE,
+        dolceEyeParams.center.y + ep.y * 0.04 * DOLCE_EYE_SCALE, 0.165);
       lidGroup.rotation.z = ep.tilt * (index === 0 ? -1 : 1);
-      lidGroup.scale.set(clamp(ep.width, 0.6, 1.35), clamp(ep.height, 0.5, 1.4), 1);
+      lidGroup.scale.set(clamp(ep.width, 0.6, 1.35) * DOLCE_EYE_SCALE,
+        clamp(ep.height, 0.5, 1.4) * DOLCE_EYE_SCALE, 1);
       const lu = lidGroup.userData;
       const lidScaleY = 0.12 + lidParams.upperCoverage * 0.95;
       const upperY = 0.226 - lidParams.upperCoverage * 0.372;
@@ -1190,13 +1320,14 @@ function applyPose(pose, time) {
         1 - openness / 1.15), 0, 1);
       const lashParams = eyelashRenderParams(pose.eyelashes, lashClosure,
         'dolce', eyelashesEnabled);
-      lashParams.lengthScale *= 1.18;
+      lashParams.lengthScale *= 1.18 * DOLCE_EYE_SCALE;
+      lashParams.thicknessScale *= 0.9;
       const lashGroup = dolceLashes[index];
       lashGroup.position.set(eyeGroup.position.x, eyeGroup.position.y, 0.178);
       lashGroup.rotation.z = eyeGroup.rotation.z;
       layoutLashes(lashGroup, side, lashParams,
-        [[0.078, 0.148], [0.122, 0.128], [0.156, 0.088], [0.172, 0.038]],
-        [[0.082, 0.038], [0.126, 0.026], [0.160, 0.012], [0.174, -0.004]],
+        dolceEyeParams.lashRootsOpen,
+        dolceEyeParams.lashRootsClosed,
         [0.85, 0.58, 0.32, 0.06], [-0.14, -0.40, -0.64, -0.88]);
     });
     dolceIrisParts.forEach(part => part.scale.set(
@@ -1214,8 +1345,8 @@ function applyPose(pose, time) {
       // down a little as the eye closes, up with gaze/surprise.
       const bp = dampedBrow(2 + index, browRenderParams(browPoses[index],
         dolceLidFactors[index], pose.eyelid.heaviness, gazeY, 'dolce'));
-      brow.position.set(side * 0.30 + gazeX * 0.005,
-        -0.055 + bp.yOffset, 0.188);
+      brow.position.set(side * dolceEyeParams.center.x + gazeX * 0.004,
+        dolceEyeParams.browBaseY + bp.yOffset, 0.188);
       brow.rotation.z = eyePoses[index].tilt * side * 0.12;
       updateBrowRibbon(brow, side, bp);
     });
@@ -1284,6 +1415,7 @@ window.__robottinoLab = {
     retargetPose(0.35);
   },
   setMask: setMaskType,
+  setDolceSkinPalette,
   setEyelashes,
   lookAt,
   wink,
@@ -1297,7 +1429,7 @@ window.__robottinoLab = {
       ? null : clamp(Number(value) || 0, 0, 1);
   },
   getState: () => ({
-    baselineEmotion, heldAction, emotionIntensity, maskType, eyelashesEnabled,
+    baselineEmotion, heldAction, emotionIntensity, maskType, eyelashesEnabled, dolceSkinPalette,
     pose: displayedPose, resolved: resolvedEmotion, speechBlend, speechTime, speech: lastSpeech
   })
 };

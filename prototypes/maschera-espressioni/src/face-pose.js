@@ -537,6 +537,51 @@ export function dampFactor(current, target, rate = 0.22) {
   return clamp(c + (t - c) * clamp(rate, 0.01, 1), 0, 1);
 }
 
+/**
+ * Dolce eye size (Betty, 25 Dec 2026): shrink the whole Dolce eye
+ * assembly to 80% around its existing centre. The same factor drives
+ * outline/white/iris/pupil/highlights/sparkles (children of the eye
+ * group), the upper clip-plane travel, lash anchors/length and the
+ * brow resting line, so eyelids, lashes and brows stay adherent to
+ * the smaller eye through blink and emotions. Centres stay put, so
+ * the face identity and spacing do not drift.
+ */
+export const DOLCE_EYE_SCALE = 0.80;
+export const DOLCE_EYE_CENTER = Object.freeze({ x: 0.30, y: -0.26 });
+export const DOLCE_EYE_BASE = Object.freeze({
+  outline: Object.freeze([0.176, 0.186]),
+  white: Object.freeze([0.164, 0.174]),
+  iris: Object.freeze([0.122, 0.132]),
+  pupil: Object.freeze([0.060, 0.066]),
+  clipOpenY: 0.17,
+  clipClosedY: -0.13,
+  browBaseY: -0.055
+});
+export function dolceEyeRenderParams() {
+  const s = DOLCE_EYE_SCALE;
+  const scaled = pair => pair.map(value => value * s);
+  return {
+    scale: s,
+    center: { ...DOLCE_EYE_CENTER },
+    outline: scaled(DOLCE_EYE_BASE.outline),
+    white: scaled(DOLCE_EYE_BASE.white),
+    iris: scaled(DOLCE_EYE_BASE.iris),
+    pupil: scaled(DOLCE_EYE_BASE.pupil),
+    // Clip-plane travel shrinks with the eye height.
+    clipOpenY: DOLCE_EYE_BASE.clipOpenY * s,
+    clipClosedY: DOLCE_EYE_BASE.clipClosedY * s,
+    // Brow base drops by the lost eye-top height so the brow keeps
+    // touching the smaller upper eyelid instead of floating above it.
+    browBaseY: DOLCE_EYE_BASE.browBaseY
+      - DOLCE_EYE_BASE.outline[1] * (1 - s),
+    // Lash roots on the smaller outline, open -> closed.
+    lashRootsOpen: [[0.078, 0.148], [0.122, 0.128], [0.156, 0.088], [0.172, 0.038]]
+      .map(([x, y]) => [x * s, y * s]),
+    lashRootsClosed: [[0.082, 0.038], [0.126, 0.026], [0.160, 0.012], [0.174, -0.004]]
+      .map(([x, y]) => [x * s, y * s])
+  };
+}
+
 export function dolceLidRenderParams(closure = 0, heaviness = 0, wide = 0) {
   const calib = blinkCalibrationParams(heaviness, wide);
   const heavyClosure = Math.pow(calib.heaviness, 1.12) * 0.80;
@@ -603,33 +648,33 @@ export function browRenderParams(brow = {}, closure = 0, heaviness = 0,
   // arch right on the upper lid -- Dolce arch on the eye outline /
   // clip-plane lid line, Con viso arch on top of the donut ring.
   // No raise toward the head.
-  const headOffset = dolce ? -0.035 : -0.038;
+  const headOffset = dolce ? -0.028 : -0.038;
   // Accompany the lid as it moves: closure/heaviness carry the brow
   // down with the upper lid so contact is kept (Dolce follows the
   // clip plane farther), upward gaze lifts it a touch.
-  const follow = clamp(-closed * (dolce ? 0.085 : 0.055)
-    - heavy * (dolce ? 0.045 : 0.030) + gaze * 0.008, -0.120, 0.016);
+  const follow = clamp(-closed * (dolce ? 0.068 : 0.055)
+    - heavy * (dolce ? 0.036 : 0.030) + gaze * (dolce ? 0.0064 : 0.008), -0.120, 0.016);
   // Curve shape in brow-local units: inner end, arch peak, outer end.
   // Positive innerTilt raises the inner end (sadness); negative drops
   // it toward the nose (anger). The arch flattens as the lid closes.
   const arch = clamp(0.016 + curve * 0.030 - closed * 0.010 - heavy * 0.006,
-    -0.030, 0.055) * (dolce ? 0.85 : 1);
+    -0.030, 0.055) * (dolce ? 0.68 : 1);
   return {
     lift, innerTilt, outerTilt, curve, closed, heavy,
     follow, headOffset,
-    yOffset: clamp(headOffset + lift * (dolce ? 0.038 : 0.045)
-      + (gap - 1) * 0.030 + follow, -0.145, 0.075),
-    innerY: clamp(innerTilt * 0.034 - closed * 0.006, -0.05, 0.05),
+    yOffset: clamp(headOffset + lift * (dolce ? 0.0304 : 0.045)
+      + (gap - 1) * (dolce ? 0.024 : 0.030) + follow, -0.145, 0.075),
+    innerY: clamp((innerTilt * 0.034 - closed * 0.006) * (dolce ? 0.8 : 1), -0.05, 0.05),
     archY: arch,
-    outerY: clamp(outerTilt * 0.026 - Math.max(0, -curve) * 0.012
-      - closed * 0.004, -0.045, 0.045),
+    outerY: clamp((outerTilt * 0.026 - Math.max(0, -curve) * 0.012
+      - closed * 0.004) * (dolce ? 0.8 : 1), -0.045, 0.045),
     // Perceived length: stretches a touch when raised, shortens when
     // pressed down in anger/concentration.
-    halfLength: clamp((dolce ? 0.088 : 0.104) * length
+    halfLength: clamp((dolce ? 0.0704 : 0.104) * length
       * (1 + Math.max(0, lift) * 0.05 + Math.min(0, lift) * 0.10),
       0.045, 0.125),
     // Tapered ribbon half-thickness at the arch; ends taper to fine.
-    halfThick: clamp((dolce ? 0.0085 : 0.0105) * (thickness / 0.18),
+    halfThick: clamp((dolce ? 0.0068 : 0.0105) * (thickness / 0.18),
       0.0035, 0.017),
     taper: 0.22
   };
