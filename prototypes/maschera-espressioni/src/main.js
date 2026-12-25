@@ -19,6 +19,7 @@ import {
 import {
   EFFECT_CATALOG, EFFECT_GROUPS, normalizeEffectControls, resolveEffectDescriptor
 } from './manga-effects.js';
+import { AI_CONTRACT_EXAMPLES, AI_CONTRACT_PROMPT, AI_CONTRACT_SCHEMA, resolveAIEmotionContract, validateAIEmotionContract } from './ai-contract.js';
 import './style.css';
 
 const viewport = document.querySelector('#viewport');
@@ -71,6 +72,7 @@ let previewEffect = null;
 let heldAction = null;
 let resolvedEmotion = null;
 let autoReturnTimer = null;
+let aiContractIntent = null;
 
 function currentIntent() {
   return createMixedIntent({
@@ -207,6 +209,7 @@ function returnToNeutral() {
 }
 
 function applyMixedPreset(id) {
+  aiContractIntent = null;
   const preset = MIXED_PRESETS.find(item => item.id === id);
   if (!preset) return;
   baselineEmotion = preset.primary;
@@ -218,6 +221,7 @@ function applyMixedPreset(id) {
 }
 
 function setSecondaryEmotion(name) {
+  aiContractIntent = null;
   secondaryEmotion = name && EMOTION_CATALOG[name]?.kind === 'emotion' ? name : null;
   if (secondaryEmotion && secondaryWeight === 0) {
     primaryWeight = 70;
@@ -230,6 +234,7 @@ function setSecondaryEmotion(name) {
 }
 
 function setMixWeights(primary, secondary) {
+  aiContractIntent = null;
   ({ primaryWeight, secondaryWeight } = normalizeMixWeights(primary, secondary));
   refreshMixedUI();
   retargetPose(0.35);
@@ -1256,7 +1261,7 @@ let poseTransition = null;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function retargetPose(durationScale = 1, durationMsOverride = null) {
-  resolvedEmotion = resolveMixedIntent(currentIntent());
+  resolvedEmotion = aiContractIntent ? resolveAIEmotionContract(aiContractIntent).resolved : resolveMixedIntent(currentIntent());
   const now = performance.now();
   const current = poseTransition ? sampleTransition(poseTransition, now) : displayedPose;
   poseTransition = createTransition(current, resolvedEmotion.pose, {
@@ -1270,6 +1275,7 @@ function retargetPose(durationScale = 1, durationMsOverride = null) {
 
 function setExpression(name) {
   if (!labels[name]) return;
+  aiContractIntent = null;
   expression = name;
   previewEffect = null;
   refreshEffectUI();
@@ -1684,6 +1690,51 @@ function updateFace(dt, time) {
   applyPose(displayedPose, time);
 }
 
+
+// --- Fase F: simulatore contratto IA locale (nessuna rete/chiave/camera) ---
+const aiJsonEl=document.querySelector('#ai-contract-json');
+const aiResultEl=document.querySelector('#ai-contract-result');
+const aiStatusEl=document.querySelector('#ai-contract-status');
+const aiPresetsEl=document.querySelector('#ai-contract-presets');
+const aiSchemaEl=document.querySelector('#ai-contract-schema');
+function aiResultHtml(result, applied=false){
+  if(!aiResultEl)return;
+  aiResultEl.className=`ai-contract-result ${result.ok?'success':'error'}`;
+  const title=result.ok?(applied?'Contratto valido e applicato alla maschera.':'Contratto valido.'):'Contratto rifiutato: correggi gli errori.';
+  const list=[...result.errors.map(e=>`Errore: ${e}`),...result.warnings.map(w=>`Nota: ${w}`)];
+  aiResultEl.innerHTML='';
+  const strong=document.createElement('strong');strong.textContent=title;aiResultEl.append(strong);
+  if(result.intent){const p=document.createElement('p');p.textContent=`${result.intent.primary}${result.intent.secondary?` ${result.intent.primaryWeight}% + ${result.intent.secondary} ${result.intent.secondaryWeight}%`:''} · intensità ${Math.round(result.intent.intensity*100)}%${result.intent.held?` · ${result.intent.held}`:''}`;aiResultEl.append(p);}
+  if(list.length){const ul=document.createElement('ul');list.forEach(x=>{const li=document.createElement('li');li.textContent=x;ul.append(li);});aiResultEl.append(ul);}
+  if(aiStatusEl)aiStatusEl.textContent=result.ok?(applied?'Applicato':'Valido'):'Errore';
+}
+function applyAIContract(input){
+  const result=resolveAIEmotionContract(input);
+  aiResultHtml(result,result.ok);
+  if(!result.ok)return result;
+  const i=result.intent; aiContractIntent=input;
+  baselineEmotion=i.primary;secondaryEmotion=i.secondary;primaryWeight=i.primaryWeight;secondaryWeight=i.secondaryWeight;
+  emotionIntensity=i.intensity;heldAction=i.held;
+  timingControls=normalizeTimingControls({holdMs:i.durationMs,transitionSpeed:i.speed,fadeMs:i.fadeMs,autoReturn:i.autoReturn});
+  effectControls=normalizeEffectControls(i.effectControls);previewEffect=null;
+  if(intensityInput)intensityInput.value=String(Math.round(emotionIntensity*100));
+  if(intensityValue)intensityValue.textContent=`${Math.round(emotionIntensity*100)}%`;
+  refreshMixedUI();refreshEffectUI();retargetPose();scheduleAutoReturn();
+  return result;
+}
+for(const preset of AI_CONTRACT_EXAMPLES){
+  const b=document.createElement('button');b.type='button';b.textContent=preset.label;b.dataset.aiPreset=preset.id;
+  b.addEventListener('click',()=>{if(aiJsonEl)aiJsonEl.value=JSON.stringify(preset.value,null,2);applyAIContract(preset.value);});
+  aiPresetsEl?.append(b);
+}
+if(aiJsonEl&&!aiJsonEl.value)aiJsonEl.value=JSON.stringify(AI_CONTRACT_EXAMPLES[0].value,null,2);
+if(aiSchemaEl)aiSchemaEl.textContent=JSON.stringify({schema:AI_CONTRACT_SCHEMA,esempi:AI_CONTRACT_EXAMPLES.map(e=>e.value)},null,2);
+document.querySelector('#ai-contract-apply')?.addEventListener('click',()=>applyAIContract(aiJsonEl?.value??''));
+document.querySelector('#ai-contract-validate')?.addEventListener('click',()=>aiResultHtml(validateAIEmotionContract(aiJsonEl?.value??''),false));
+async function copyAiText(text,label){try{await navigator.clipboard.writeText(text);if(aiStatusEl)aiStatusEl.textContent=`${label} copiato`;}catch{if(aiStatusEl)aiStatusEl.textContent='Copia non riuscita';}}
+document.querySelector('#ai-contract-copy-prompt')?.addEventListener('click',()=>copyAiText(AI_CONTRACT_PROMPT,'Prompt'));
+document.querySelector('#ai-contract-copy-schema')?.addEventListener('click',()=>copyAiText(JSON.stringify(AI_CONTRACT_SCHEMA,null,2),'Schema'));
+
 // Optional preview params for headless checks, e.g.
 // ?primaria=gioia&secondaria=sorpresa&peso=70&intensita=80&azione=parla
 // &durata=8&velocita=1.5&dissolvenza=1.2&ritorno=auto
@@ -1718,6 +1769,8 @@ function updateFace(dt, time) {
     fadeMs: params.has('effetti-dissolvenza') ? Number(params.get('effetti-dissolvenza')) * 1000 : effectControls.fadeMs
   });
   if (EFFECT_CATALOG[params.get('effetto')]) previewEffect = params.get('effetto');
+  const aiPreset=AI_CONTRACT_EXAMPLES.find(e=>e.id===params.get('contratto-ia'));
+  if(aiPreset){const r=resolveAIEmotionContract(aiPreset.value);if(r.ok){aiContractIntent=aiPreset.value;baselineEmotion=r.intent.primary;secondaryEmotion=r.intent.secondary;primaryWeight=r.intent.primaryWeight;secondaryWeight=r.intent.secondaryWeight;emotionIntensity=r.intent.intensity;heldAction=r.intent.held;timingControls=normalizeTimingControls({holdMs:r.intent.durationMs,transitionSpeed:r.intent.speed,fadeMs:r.intent.fadeMs,autoReturn:r.intent.autoReturn});effectControls=normalizeEffectControls(r.intent.effectControls);if(aiJsonEl)aiJsonEl.value=JSON.stringify(aiPreset.value,null,2);aiResultHtml(r,true);}}
   timingControls = normalizeTimingControls({
     holdMs: params.has('durata') ? Number(params.get('durata')) * 1000 : timingControls.holdMs,
     transitionSpeed: params.has('velocita') ? Number(params.get('velocita')) : timingControls.transitionSpeed,
@@ -1768,6 +1821,9 @@ window.__robottinoLab = {
   setEffectControls,
   setPreviewEffect,
   returnToNeutral,
+  validateAIContract: validateAIEmotionContract,
+  resolveAIContract: resolveAIEmotionContract,
+  applyAIContract,
   setMask: setMaskType,
   setDolceSkinPalette,
   setEyelashes,
@@ -1784,7 +1840,7 @@ window.__robottinoLab = {
   },
   getState: () => ({
     baselineEmotion, secondaryEmotion, primaryWeight, secondaryWeight,
-    heldAction, emotionIntensity, timingControls, effectControls, previewEffect,
+    heldAction, emotionIntensity, timingControls, effectControls, previewEffect, aiContractIntent,
     autoReturnPending: autoReturnTimer !== null,
     mixSummary: mixSummaryText(),
     maskType, eyelashesEnabled, dolceSkinPalette,

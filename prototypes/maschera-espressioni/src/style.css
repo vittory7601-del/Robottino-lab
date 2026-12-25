@@ -201,3 +201,9 @@ h2 { margin:0 0 4px; font-size:19px; font-weight:700; letter-spacing:-.02em; }
 .effect-preview-grid button svg .fx-core { fill:rgba(8,27,54,.55); }
 .effect-preview-grid button svg .fx-line { fill:none; stroke:currentColor; stroke-width:7; stroke-linecap:round; }
 .effect-preview-grid button.active { background:#17617f; border-color:#65dff4; color:#fff; }
+
+#ai-contract-status{color:#7ce4f7;font-size:12px;font-weight:800;text-align:right}
+.ai-contract-json{width:100%;box-sizing:border-box;border:1px solid #2b4c78;border-radius:14px;background:#07172e;color:#e6f4ff;padding:12px;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;resize:vertical}
+.ai-contract-result{margin-top:12px;border-radius:14px;padding:12px;background:#0b213f;color:#cfe8ff;font-size:13px;line-height:1.5}
+.ai-contract-result.error{background:#3a1420;color:#ffd7de}.ai-contract-result.success{background:#0d2d24;color:#c9f7df}
+.ai-contract-result ul{margin:6px 0 0;padding-left:20px}.ai-contract-pre{white-space:pre-wrap;overflow:auto;max-height:360px;font-size:11px;color:#cfe8ff}
