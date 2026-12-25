@@ -162,7 +162,34 @@
       </div>
       <p id="effect-description" class="effect-description" aria-live="polite">Effetti visivi: scintille</p>
     </section>
-    <p id="prototype-note">Prima evoluzione del motore emotivo: posa facciale parametrica, livelli e effetti manga. Non modifica Robottino Adult.</p>
+    <section class="controls" id="effetti-manga" aria-labelledby="effects-heading">
+      <div class="section-heading">
+        <div><h2 id="effects-heading">Effetti manga</h2><p>Grafica propria accanto al volto, mai sopra la maschera. Tocca un effetto per anteprima.</p></div>
+        <span id="effects-summary" aria-live="polite">Attivi</span>
+      </div>
+      <label class="lash-toggle">
+        <input type="checkbox" id="effects-enabled" checked>
+        Effetti manga attivi (massimo due insieme)
+      </label>
+      <div class="slider-row">
+        <label for="effect-size">Dimensione effetti</label>
+        <output id="effect-size-value" for="effect-size">100%</output>
+      </div>
+      <input id="effect-size" class="intensity-slider" type="range" min="50" max="180" step="10" value="100" aria-label="Dimensione effetti manga">
+      <div class="slider-row">
+        <label for="effect-speed">Velocità effetti</label>
+        <output id="effect-speed-value" for="effect-speed">1×</output>
+      </div>
+      <input id="effect-speed" class="intensity-slider" type="range" min="0.25" max="3" step="0.25" value="1" aria-label="Velocità effetti manga">
+      <div class="slider-row">
+        <label for="effect-fade">Dissolvenza effetti</label>
+        <output id="effect-fade-value" for="effect-fade">0,35 s</output>
+      </div>
+      <input id="effect-fade" class="intensity-slider" type="range" min="0" max="3" step="0.05" value="0.35" aria-label="Dissolvenza effetti manga in secondi">
+      <div id="effect-preview-groups" class="effect-preview-groups" aria-label="Anteprima catalogo effetti manga"></div>
+      <p class="mix-note" id="effect-preview-note">Anteprima: tocca un effetto e guarda accanto al volto. L'intensità globale decide quanti se ne vedono e quanto sono grandi.</p>
+    </section>
+    <p id="prototype-note">Motore emotivo: posa facciale parametrica, emozioni miste e libreria effetti manga (Fase C). Non modifica Robottino Adult.</p>
   </main>
   <script type="module" src="./src/main.js"></script>
 </body>
