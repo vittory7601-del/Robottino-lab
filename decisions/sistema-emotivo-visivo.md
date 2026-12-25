@@ -370,3 +370,6 @@ OK sul Galaxy A15 il 25 dicembre 2026 alle 12:45 CET.
   espone controlli e anteprima; parametri `?effetto=&effetti=off` per verifiche.
 - Verifiche locali: test 33/33, build PASS, screenshot headless catalogo/
   emozioni/miscela. Galaxy A15: OK di Betty 25 dicembre 2026 alle 12:45 CET.
+
+## Fase F contratto IA (OK di Betty, 25 dicembre 2026)
+Betty: «Continua contratto IA Fase F» sopra base pubblicata `6311d32`, main `31eeff7` intatta, nessun merge. Modulo separato `src/ai-contract.js`: input oggetto/JSON validato catalogo chiuso per primaria, secondaria, pesi normalizzati, intensità 0–100, effetti manga max due, durata, velocità, dissolvenza, ritorno automatico, movimento e held Ascolta/Parla; sinonimi italiani/inglesi dichiarati, clamp con avvisi, campi/tipi/nomi non consentiti rifiutati con errori italiani, anti-contraddizione esistente segnalata. API `validateAIEmotionContract`, `resolveAIEmotionContract`, schema JSON, tre esempi e prompt pronto per IA. UI simulatore locale incolla JSON, preset, valida/applica, copia prompt/schema; nessuna rete, chiave o camera. Betty ha dato OK sul Galaxy A15 il 25 dicembre 2026 alle 20:56 CET; pronto per pubblicazione sul branch.
