@@ -330,3 +330,43 @@ Betty: «Continua emozioni miste e controlli» (25 dic 2026 11:58 CET), sopra la
 - Controlli tempi validati/clampati (`normalizeTimingControls`): durata emozione 1-30 s, velocità comparsa 0,25×-3× sulla transizione, dissolvenza verso neutro 0-5 s, ritorno automatico al neutro dopo la durata (spento di default) oppure manuale con pulsante «Torna al neutro ora». Il ritorno automatico si mette in pausa mentre Ascolta/Parla è attivo e lo dichiara; toccare di nuovo Ascolta/Parla lo rilascia.
 - API stato validata estesa: `resolveEmotionalState` con pesi/controlli e `window.__robottinoLab.setMixedEmotion/applyMixedPreset/setSecondaryEmotion/setMixWeights/setTimingControls/returnToNeutral`; `getState` espone secondaria, pesi, controlli, riepilogo miscela e ritorno pendente. Parametri anteprima `?primaria=&secondaria=&peso=&intensita=&azione=&durata=&velocita=&dissolvenza=&ritorno=auto` per verifiche headless.
 - Verifiche locali: test 30/30, build PASS, screenshot headless 390×844 dei tre preset, Parla sopra miscela e sezioni controlli, ritorno automatico verificato headless (durata 1 s → Neutro; con Parla resta in pausa). Galaxy A15: OK di Betty 25 dicembre 2026 alle 12:29 CET.
+
+## Fase C libreria effetti manga (OK di Betty, 25 dicembre 2026)
+Betty: «Continua Fase C effetti manga» (25 dic 2026 12:39 CET), sopra la base
+pubblicata `042b543`, `main` `31eeff7` intatta, nessun merge. Betty ha dato
+OK sul Galaxy A15 il 25 dicembre 2026 alle 12:45 CET.
+- Nuovo modulo separato `src/manga-effects.js`: libreria modulare con grafica
+  propria coerente, SVG parametrici originali (nessuna emoji di sistema,
+  nessuna grafica copiata, nessun glyph testuale). Sostituiti i legacy
+  scintille/esclamazione/linee di attenzione/fumetto; rimossi i duplicati
+  glyph rabbia/sonno/attenzione.
+- Catalogo chiuso di 18 effetti: cuore, fiorellino, nota musicale, scintille,
+  stellina, esclamazione, punto interrogativo, spirale di confusione, goccia
+  di sudore, lacrima, nuvola, segno di rabbia, fulmine, Z del sonno, puntini
+  di pensiero, nuvoletta di pensiero, linee di attenzione, fumetto. Ogni
+  effetto dichiara etichetta, famiglia, colore, ancora, dimensione, rotazione,
+  velocità, durata e animazione (float/pop/pulse/shake/drift/spin/bounce).
+- Regole nel modulo, non nei chiamanti: nomi fuori catalogo rifiutati; ancora
+  sempre nelle bande laterali accanto al volto, mai sopra maschera/bocca;
+  dimensione/rotazione/velocità/durata/animazione configurabili con override
+  validati e clampati; massimo due effetti insieme anche in miscela e con
+  Ascolta/Parla held (l'azione prende uno slot).
+- Intensità scala quantità e dimensione: 0 = nessun effetto, delicata = un
+  segno, chiara = fino a due; i sotto-segni parametrici crescono 1→2→3
+  (es. scintille, cuori, Z) e la dimensione cresce con l'intensità.
+- Assegnazioni emozioni aggiornate in coerenza: tenerezza cuore+fiorellino,
+  entusiasmo nota+stellina, delusione nuvola+sudore, rabbia segno+fulmine,
+  confusione spirale+interrogativo, pensiero nuvoletta+puntini, noia
+  nuvola+puntini, sonnolenza Z+nuvola, soddisfazione fiorellino+scintille,
+  concentrazione linee di attenzione.
+- Controlli globali validati (`normalizeEffectControls`): effetti attivi/
+  spenti, dimensione 50-180%, velocità 0,25×-3×, dissolvenza 0-3 s; integrati
+  in intenti, miscela e `resolveEmotionalState` come `effectControls`.
+- UI discreta sotto la maschera, Robottino in primo piano: sezione «Effetti
+  manga» con interruttore, slider dimensione/velocità/dissolvenza e anteprima
+  catalogo raggruppata per famiglia; toccare un effetto lo mostra accanto al
+  volto, toccarlo di nuovo o cambiare emozione torna all'emozione. API
+  `window.__robottinoLab.setEffectControls/setPreviewEffect`, `getState`
+  espone controlli e anteprima; parametri `?effetto=&effetti=off` per verifiche.
+- Verifiche locali: test 33/33, build PASS, screenshot headless catalogo/
+  emozioni/miscela. Galaxy A15: OK di Betty 25 dicembre 2026 alle 12:45 CET.
