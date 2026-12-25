@@ -111,6 +111,7 @@ a servizi esterni. I test usano `node --test`, senza dipendenze aggiuntive.
   sono ancora nella geometria: apertura/curvatura sono approssimate.
 - Alcuni effetti legacy restano glyph testuali, da ridisegnare in Fase C.
 - UI per emozioni miste non esposta; miscela presente nel motore/test.
+- **Sopracciglia naturali che toccano le palpebre** (richiesta Betty 24 dic 2026 20:47; correzione 22:07 «toccano le palpebre»; **OK sul telefono Galaxy A15 il 25 dicembre 2026 alle 03:44 CET**): curva morbida rastremata Con viso/Dolce aderente alla palpebra superiore, non alzata verso la testa; scende con chiusura/pesantezza restando a contatto, accompagna sguardo ed emozioni con smorzamento per frame; Semplice senza sopracciglia.
 - Build, test unitari e screenshot headless eseguiti. Clip plane Dolce
   provato da Betty sul Galaxy A15 con **OK** (24 dicembre 2026); resa
   generale, fluidità e touch restano da verificare voce per voce sul
