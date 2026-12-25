@@ -189,7 +189,25 @@
       <div id="effect-preview-groups" class="effect-preview-groups" aria-label="Anteprima catalogo effetti manga"></div>
       <p class="mix-note" id="effect-preview-note">Anteprima: tocca un effetto e guarda accanto al volto. L'intensità globale decide quanti se ne vedono e quanto sono grandi.</p>
     </section>
-    <p id="prototype-note">Motore emotivo: posa facciale parametrica, emozioni miste e libreria effetti manga (Fase C). Non modifica Robottino Adult.</p>
+    <section class="controls" id="contratto-ia" aria-labelledby="ai-contract-heading">
+      <div class="section-heading">
+        <div><h2 id="ai-contract-heading">Contratto IA · Fase F</h2><p>Simulatore locale: incolla JSON dell'IA, senza rete, chiavi o camera. Cataloghi chiusi e validazione in italiano.</p></div>
+        <span id="ai-contract-status" aria-live="polite">Pronto</span>
+      </div>
+      <label class="option-label">Preset JSON</label>
+      <div class="choice-row" id="ai-contract-presets"></div>
+      <label class="option-label" for="ai-contract-json">JSON emozione</label>
+      <textarea id="ai-contract-json" class="ai-contract-json" rows="11" spellcheck="false" aria-describedby="ai-contract-result"></textarea>
+      <div class="choice-row">
+        <button type="button" id="ai-contract-apply">Valida e applica</button>
+        <button type="button" id="ai-contract-validate">Solo valida</button>
+        <button type="button" id="ai-contract-copy-prompt">Copia prompt IA</button>
+        <button type="button" id="ai-contract-copy-schema">Copia schema</button>
+      </div>
+      <div id="ai-contract-result" class="ai-contract-result" aria-live="polite"></div>
+      <details class="mix-rules"><summary>Schema ed esempi</summary><pre id="ai-contract-schema" class="ai-contract-pre"></pre></details>
+    </section>
+    <p id="prototype-note">Motore emotivo: posa facciale parametrica, emozioni miste e libreria effetti manga (Fase C) e contratto IA validato (Fase F). Non modifica Robottino Adult.</p>
   </main>
   <script type="module" src="./src/main.js"></script>
 </body>
