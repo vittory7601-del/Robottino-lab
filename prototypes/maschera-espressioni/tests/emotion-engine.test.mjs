@@ -560,9 +560,10 @@ import {
   serializeDolceSkinPalette
 } from '../src/dolce-skin-palette.js';
 
-test('palette pelle Dolce: default attuale, preset naturali, file e salvataggio', () => {
-  assert.equal(DEFAULT_DOLCE_SKIN.id, 'default');
-  assert.equal(DEFAULT_DOLCE_SKIN.face, '#1447c8', 'default resta aspetto attuale');
+test('palette pelle Dolce: default pelle media, preset naturali, file e salvataggio', () => {
+  assert.equal(DEFAULT_DOLCE_SKIN.id, 'medio');
+  assert.equal(DEFAULT_DOLCE_SKIN.face, '#c68642', 'default pelle media scelto da Betty');
+  assert.equal(DEFAULT_DOLCE_SKIN.isDefault, true);
   assert.ok(DOLCE_SKIN_PRESETS.length >= 7);
   assert.ok(DOLCE_SKIN_PRESETS.every(p => /^#[0-9a-f]{6}$/.test(p.face)
     && /^#[0-9a-f]{6}$/.test(p.blush) && /^#[0-9a-f]{6}$/.test(p.nose)));
@@ -578,8 +579,10 @@ test('palette pelle Dolce: default attuale, preset naturali, file e salvataggio'
   assert.equal(parseDolceSkinPaletteFile(':root{--pelle:#f1c27d;--altra:#abc}').length, 2);
   assert.deepEqual(parseDolceSkinPaletteFile('nessun colore'), []);
   assert.equal(parseStoredDolceSkinPalette(serializeDolceSkinPalette(loaded[0])).face, '#e0ac69');
-  assert.equal(parseStoredDolceSkinPalette('rotto').id, 'default');
-  assert.equal(parseStoredDolceSkinPalette(null).id, 'default');
+  assert.equal(parseStoredDolceSkinPalette('rotto').id, 'medio');
+  assert.equal(parseStoredDolceSkinPalette(null).id, 'medio', 'senza scelta salvata parte Medio');
+  assert.equal(parseStoredDolceSkinPalette(JSON.stringify({ id: 'scuro' })).id, 'scuro', 'scelta salvata conservata');
+  assert.equal(parseStoredDolceSkinPalette(JSON.stringify({ id: 'default' })).id, 'default', 'vecchia scelta blu conservata');
 });
 
 
