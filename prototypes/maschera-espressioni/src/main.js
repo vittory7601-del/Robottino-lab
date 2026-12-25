@@ -828,10 +828,10 @@ setHairColor(hairColor);
 setMouthType(mouthType);
 
 
-// Dolce skin palette (Betty, 25 Dec 2026): current look is default.
+// Dolce skin palette (Betty, 25 Dec 2026): Medio skin is default.
 // A chosen/loaded palette recolours only the Dolce face surface and
 // harmonises nose/blush; hair, eyes, mouth and identity stay unchanged.
-// The choice is saved locally on this device; reset returns to default.
+// A saved choice is kept; with no saved choice, or after reset, Medio applies.
 let dolceSkinPalette = DEFAULT_DOLCE_SKIN;
 let loadedDolceSkinPalettes = [];
 try {
@@ -839,7 +839,7 @@ try {
     window.localStorage.getItem(DOLCE_SKIN_STORAGE_KEY));
 } catch { dolceSkinPalette = DEFAULT_DOLCE_SKIN; }
 function updateMaskSurface() {
-  const useSkin = maskType === 'dolce' && !dolceSkinPalette.isDefault;
+  const useSkin = maskType === 'dolce' && dolceSkinPalette.id !== 'default';
   const face = useSkin ? dolceSkinPalette.face : plateColor;
   maskMaterial.color.set(srgb(face));
   maskMaterial.emissive.set(srgb(useSkin
@@ -867,10 +867,10 @@ function renderDolceSkinOptions() {
     row.append(button);
   });
   const picker = document.querySelector('#dolce-skin-color');
-  if (picker && !dolceSkinPalette.isDefault) picker.value = dolceSkinPalette.face;
+  if (picker && dolceSkinPalette.id !== 'default') picker.value = dolceSkinPalette.face;
   const status = document.querySelector('#dolce-skin-status');
   if (status) status.textContent = dolceSkinPalette.isDefault
-    ? 'Default attuale attivo. La scelta resta salvata su questo dispositivo.'
+    ? 'Default pelle media attivo. Una scelta diversa resta salvata su questo dispositivo.'
     : `Palette pelle attiva: ${dolceSkinPalette.label}. Salvata su questo dispositivo.`;
 }
 function setDolceSkinPalette(palette, { save = true } = {}) {

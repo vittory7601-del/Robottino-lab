@@ -1,21 +1,21 @@
 // Dolce skin palette (Betty, 25 Dec 2026): selectable/loadable skin
-// tones for the Dolce face surface. The current Dolce look stays the
-// default; a chosen palette only recolours the face plate surface and
+// tones for the Dolce face surface. Betty chose the Medio skin tone as
+// the default on 25 Dec 2026; a chosen palette only recolours the face plate surface and
 // harmonises nose/blush. Hair, eyes, mouth shapes and identity stay.
 export const DOLCE_SKIN_STORAGE_KEY = 'robottino-lab-dolce-skin-v1';
 
 export const DOLCE_SKIN_PRESETS = Object.freeze([
-  Object.freeze({ id: 'default', label: 'Default attuale', face: '#1447c8', blush: '#f49ac1', nose: '#f49ac1', isDefault: true }),
+  Object.freeze({ id: 'default', label: 'Blu originale', face: '#1447c8', blush: '#f49ac1', nose: '#f49ac1' }),
   Object.freeze({ id: 'porcellana', label: 'Porcellana', face: '#ffe0bd', blush: '#f6a6b2', nose: '#e88ca0' }),
   Object.freeze({ id: 'chiaro', label: 'Chiaro', face: '#f1c27d', blush: '#e58e8e', nose: '#d9777f' }),
   Object.freeze({ id: 'medio-chiaro', label: 'Medio chiaro', face: '#e0ac69', blush: '#d9776f', nose: '#c65f63' }),
-  Object.freeze({ id: 'medio', label: 'Medio', face: '#c68642', blush: '#b85c58', nose: '#a84f52' }),
+  Object.freeze({ id: 'medio', label: 'Medio', face: '#c68642', blush: '#b85c58', nose: '#a84f52', isDefault: true }),
   Object.freeze({ id: 'dorato', label: 'Dorato', face: '#a9744f', blush: '#9c554e', nose: '#8f484c' }),
   Object.freeze({ id: 'scuro', label: 'Scuro', face: '#8d5524', blush: '#7e463f', nose: '#713c3d' }),
   Object.freeze({ id: 'ebano', label: 'Ebano', face: '#5c3836', blush: '#6e403f', nose: '#5f3438' })
 ]);
 
-export const DEFAULT_DOLCE_SKIN = DOLCE_SKIN_PRESETS[0];
+export const DEFAULT_DOLCE_SKIN = DOLCE_SKIN_PRESETS.find(preset => preset.id === 'medio');
 
 export function normalizeHexColor(value) {
   if (typeof value !== 'string') return null;
@@ -48,7 +48,7 @@ export function makeDolceSkinPalette({ id = 'personalizzato', label = 'Personali
     face: faceColor,
     blush: normalizeHexColor(blush) || mixHexColors(faceColor, '#f472b6', 0.42),
     nose: normalizeHexColor(nose) || mixHexColors(faceColor, '#e11d48', 0.34),
-    isDefault: id === 'default'
+    isDefault: id === 'medio' && faceColor === '#c68642'
   });
 }
 
