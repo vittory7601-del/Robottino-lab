@@ -17,6 +17,10 @@ import {
   noseRenderParams, NOSE_Y, MOUTH_Y, blinkCalibrationParams, simpleEyeRenderParams, dampFactor, browRenderParams,
   speakingMouthParams, dolceMouthRenderParams
 } from '../src/face-pose.js';
+import {
+  EFFECT_GROUPS, EFFECT_ANIMATIONS, normalizeEffectControls,
+  resolveEffectDescriptor, effectDescriptorsFor, effectQuantity
+} from '../src/manga-effects.js';
 
 const FASE_B = ['gioia', 'entusiasmo', 'tenerezza', 'affetto', 'tristezza',
   'delusione', 'rabbia', 'frustrazione', 'paura', 'preoccupazione', 'sorpresa',
@@ -98,7 +102,7 @@ test('precedenza Parla/Ascolta: azioni held sopra la baseline', () => {
 test('effetti pilota parametrici con grafica propria, max due, fuori dal volto', () => {
   for (const name of ['heart', 'question', 'sweat']) {
     const effect = EFFECT_CATALOG[name];
-    assert.ok(effect.svg.includes('<path'), `${name} ha SVG proprio`);
+    assert.ok(effect.svg(1).includes('<path'), `${name} ha SVG proprio`);
     assert.ok(!effect.glyph, `${name} non usa emoji/glyph di sistema`);
     assert.ok(effect.anchor.x < 0.25 || effect.anchor.x > 0.75, `${name} accanto al volto`);
     for (const key of ['size', 'rotation', 'speed', 'durationMs']) assert.ok(key in effect);
@@ -724,4 +728,72 @@ test('API stato validata: miscela e controlli, nomi non validi rifiutati', () =>
   assert.throws(() => createMixedIntent({ primary: 'gioia', secondary: 'ascolta' }));
   assert.throws(() => createMixedIntent({ primary: 'gioia', action: 'felice' }));
   assert.throws(() => createMixedIntent({ primary: 'inesistente' }));
+});
+
+test('Fase C: catalogo manga completo, SVG proprio, niente glyph legacy', () => {
+  const expected = ['heart', 'question', 'sweat', 'tear', 'star', 'sparkles',
+    'anger-mark', 'sleep-z', 'ellipsis', 'exclamation', 'attention-lines',
+    'speech-bubble', 'thought-bubble', 'music-note', 'flower', 'cloud',
+    'lightning', 'spiral'];
+  assert.deepEqual(Object.keys(EFFECT_CATALOG).sort(), [...expected].sort());
+  for (const [name, effect] of Object.entries(EFFECT_CATALOG)) {
+    assert.ok(!('glyph' in effect), `${name} senza glyph/emoji`);
+    assert.ok(effect.svg(3).includes('<'), `${name} SVG parametrico`);
+    assert.ok(effect.anchor.x <= 0.2 || effect.anchor.x >= 0.8, `${name} accanto al volto`);
+    assert.ok(effect.anchor.y >= 0.08 && effect.anchor.y <= 0.55, `${name} altezza sicura`);
+    assert.ok(EFFECT_ANIMATIONS.includes(effect.animation), `${name} animazione valida`);
+    for (const key of ['label', 'family', 'color', 'size', 'rotation', 'speed', 'durationMs']) {
+      assert.ok(key in effect, `${name}.${key}`);
+    }
+  }
+  const grouped = EFFECT_GROUPS.flatMap(([, names]) => names);
+  assert.deepEqual([...grouped].sort(), [...expected].sort(), 'anteprima copre tutto il catalogo');
+  // Every emotion/action references only catalog effects.
+  for (const entry of Object.values(EMOTION_CATALOG)) {
+    for (const name of entry.effects) assert.ok(EFFECT_CATALOG[name], name);
+  }
+});
+
+test('Fase C: descrittori configurabili e clampati, catalogo chiuso', () => {
+  const wild = resolveEffectDescriptor('heart', {
+    intensity: 1,
+    overrides: { anchor: { x: 0.5, y: 0.95 }, size: 99, rotation: 200, speed: 99, durationMs: 99999, animation: 'bogus' }
+  });
+  assert.ok(wild.anchor.x <= 0.2 || wild.anchor.x >= 0.8, 'mai sopra maschera/bocca');
+  assert.ok(wild.anchor.y <= 0.55);
+  assert.ok(wild.size <= 2.2 && wild.rotation <= 45 && wild.speed <= 4 && wild.durationMs <= 6000);
+  assert.equal(wild.animation, EFFECT_CATALOG.heart.animation, 'animazione non valida -> default');
+  assert.throws(() => resolveEffectDescriptor('emoji-inesistente'));
+  assert.throws(() => effectDescriptorsFor(['inesistente'], 1));
+  const tuned = resolveEffectDescriptor('sparkles', {
+    intensity: 0.5, controls: { sizeScale: 1.5, speedScale: 2, fadeMs: 800 },
+    overrides: { rotation: -20, durationMs: 2000, animation: 'spin' }
+  });
+  assert.equal(tuned.rotation, -20);
+  assert.equal(tuned.durationMs, 2000);
+  assert.equal(tuned.animation, 'spin');
+  assert.equal(tuned.fadeMs, 800);
+});
+
+test('Fase C: intensità scala quantità/dimensione, max due in miscela e held', () => {
+  assert.equal(effectDescriptorsFor(['heart', 'star'], 0).length, 0);
+  assert.equal(effectDescriptorsFor(['heart', 'star'], 0.2).length, 1);
+  assert.equal(effectDescriptorsFor(['heart', 'star', 'flower'], 1).length, MAX_EFFECTS);
+  assert.equal(effectQuantity(0.2), 1);
+  assert.equal(effectQuantity(0.5), 2);
+  assert.equal(effectQuantity(1), 3);
+  const delicate = resolveEffectDescriptor('sparkles', { intensity: 0.2 });
+  const intense = resolveEffectDescriptor('sparkles', { intensity: 1 });
+  assert.ok(intense.size > delicate.size && intense.quantity > delicate.quantity);
+  assert.ok(intense.svg.length > delicate.svg.length, 'più sotto-segni a intensità alta');
+  const mix = resolveMixedIntent(createMixedIntent({
+    primary: 'gioia', secondary: 'sorpresa', primaryWeight: 70, secondaryWeight: 30,
+    intensity: 1, action: 'parla'
+  }));
+  assert.ok(mix.effectDescriptors.length <= MAX_EFFECTS);
+  assert.ok(mix.effects.includes('speech-bubble'), 'held prende uno slot, max due');
+  const off = resolveEmotionalState({ emotion: 'gioia', intensity: 1, effectControls: { enabled: false } });
+  assert.equal(off.effectDescriptors.length, 0, 'effetti disattivabili');
+  assert.deepEqual(normalizeEffectControls({ sizeScale: 99, speedScale: 'x', fadeMs: -5 }),
+    { enabled: true, sizeScale: 1.8, speedScale: 1, fadeMs: 0 });
 });
