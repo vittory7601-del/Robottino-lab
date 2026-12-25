@@ -222,3 +222,38 @@ Stato maschere al 24 dicembre 2026 sera, dopo l'OK:
   triangolare, accettati finora.
 - **Bocca**: A+B, sempre interamente dentro la maschera (vincolo
   assoluto di Betty), invariata.
+
+## Sopracciglia naturali che toccano le palpebre (OK di Betty, 25 dicembre 2026)
+
+Richiesta di Betty del 24 dicembre 2026 alle 20:47: «Primo dobbiamo
+fare quello che abbiamo fatto alle palpebre alle sopracciglia. Devono
+essere più naturali e accompagnare i movimenti».
+
+Implementato localmente sopra la testa pubblicata `eb09d84`. Betty ha
+dato **OK sul telefono il 25 dicembre 2026 alle 03:44 CET**
+(«OK sopracciglia toccano palpebre»): soluzione approvata, pronta
+per la pubblicazione sul branch; non riproporre le posizioni alzate
+verso la testa bocciate il 24 dicembre.
+
+- Sopracciglia Con viso e Dolce come curva morbida rastremata
+  (nastro con spessore variabile, estremità fini, arco interno/esterno
+  da `browRenderParams()` in `face-pose.js`), mai segmenti rigidi
+  ruotati, mai seconda coppia di occhi, distinte da ciglia e frangia.
+- Accompagnano i movimenti con smorzamento per frame come le
+  palpebre: scendono e si appiattiscono leggermente con
+  blink/wink/pesantezza (in Dolce guidate dal fattore clip plane),
+  salgono con sguardo in alto e sorpresa, interno giù in rabbia,
+  interno su in tristezza, asimmetria in curiosità/dubbio.
+- Betty ha corretto la posizione (21:58/22:05) e chiarito alle
+  22:07: «Non devi alzarle devi spostarle che toccano le
+  palpebre». Alzata annullata: sopracciglia aderenti alla
+  palpebra superiore (Dolce appena sopra linea clip plane, Con
+  viso appena sopra anello occhio), scendono con
+  chiusura/pesantezza restando a contatto, senza coprire occhi
+  né sembrare ciglia/secondi occhi. Approvato da Betty con OK
+  il 25 dicembre 2026 alle 03:44 CET.
+- Semplice resta senza sopracciglia. Dolce clip plane OK, Con viso
+  ciambella, bocca dentro la maschera e ciglia invariati.
+- Test 19/19, build PASS, screenshot headless ispezionati; provato
+  da Betty sul Galaxy A15 (file unico offline) con **OK** il
+  25 dicembre 2026 alle 03:44 CET.
