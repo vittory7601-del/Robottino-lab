@@ -21,6 +21,7 @@ import {
   EFFECT_GROUPS, EFFECT_ANIMATIONS, normalizeEffectControls,
   resolveEffectDescriptor, effectDescriptorsFor, effectQuantity
 } from '../src/manga-effects.js';
+import { AI_CONTRACT_VERSION, AI_CONTRACT_SCHEMA, AI_CONTRACT_EXAMPLES, AI_CONTRACT_PROMPT, validateAIEmotionContract, resolveAIEmotionContract } from '../src/ai-contract.js';
 
 const FASE_B = ['gioia', 'entusiasmo', 'tenerezza', 'affetto', 'tristezza',
   'delusione', 'rabbia', 'frustrazione', 'paura', 'preoccupazione', 'sorpresa',
@@ -796,4 +797,34 @@ test('Fase C: intensità scala quantità/dimensione, max due in miscela e held',
   assert.equal(off.effectDescriptors.length, 0, 'effetti disattivabili');
   assert.deepEqual(normalizeEffectControls({ sizeScale: 99, speedScale: 'x', fadeMs: -5 }),
     { enabled: true, sizeScale: 1.8, speedScale: 1, fadeMs: 0 });
+});
+
+
+test('Fase F contratto IA: sinonimi, miste, held, effetti e tempi', () => {
+  const r=resolveAIEmotionContract(JSON.stringify(AI_CONTRACT_EXAMPLES[0].value));
+  assert.equal(r.ok,true); assert.equal(r.intent.primary,'gioia'); assert.equal(r.intent.secondary,'sorpresa');
+  assert.equal(r.intent.primaryWeight,70); assert.equal(r.resolved.action,'parla');
+  assert.deepEqual(r.resolved.effects,['heart','exclamation']);
+  assert.equal(r.resolved.timing.holdMs,6000); assert.equal(r.resolved.timing.autoReturn,true);
+  for(const ex of AI_CONTRACT_EXAMPLES) assert.equal(validateAIEmotionContract(ex.value).ok,true,ex.id);
+});
+test('Fase F contratto IA: clamp dichiarati e anti-contraddizione', () => {
+  const r=resolveAIEmotionContract({primary:'gioia',secondary:'tristezza',primaryWeight:70,secondaryWeight:70,intensity:150,effects:['cuore','stellina','fumetto'],durationSeconds:99,speed:99,fadeSeconds:-1,movement:'rimbalzo'});
+  assert.equal(r.ok,true); assert.equal(r.intent.primaryWeight,50); assert.equal(r.intent.intensity,1);
+  assert.equal(r.intent.durationMs,30000); assert.equal(r.intent.speed,3); assert.equal(r.intent.fadeMs,0);
+  assert.equal(r.resolved.effects.length,2); assert.equal(r.resolved.motion,'gentle-bounce');
+  assert.ok(r.warnings.some(w=>w.includes('normalizzati'))); assert.ok(r.warnings.some(w=>w.includes('anti-contraddizione')));
+});
+test('Fase F contratto IA: rifiuti chiari catalogo chiuso e tipi', () => {
+  const bad=validateAIEmotionContract({primary:'euforia-inventata',secondary:'parla',held:'vola',movement:'salta',effects:['emoji'],intensity:'forte',apiKey:'x'});
+  assert.equal(bad.ok,false); assert.ok(bad.errors.length>=6); assert.ok(bad.errors.join(' ').includes('catalogo chiuso'));
+  assert.equal(validateAIEmotionContract('{no').ok,false);
+  assert.equal(validateAIEmotionContract([]).ok,false);
+  assert.equal(validateAIEmotionContract({version:'vecchia',primary:'gioia'}).ok,false);
+});
+test('Fase F schema prompt esempi coerenti senza rete o chiavi', () => {
+  assert.equal(AI_CONTRACT_SCHEMA.$id,AI_CONTRACT_VERSION);
+  assert.equal(AI_CONTRACT_SCHEMA.additionalProperties,false);
+  assert.ok(AI_CONTRACT_PROMPT.includes('solo con un oggetto JSON'));
+  assert.ok(!/api[_ -]?key|https?:\/\//i.test(AI_CONTRACT_PROMPT.replace('Non includere chiavi','')));
 });
