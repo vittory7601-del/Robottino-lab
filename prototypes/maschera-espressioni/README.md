@@ -116,3 +116,21 @@ a servizi esterni. I test usano `node --test`, senza dipendenze aggiuntive.
   provato da Betty sul Galaxy A15 con **OK** (24 dicembre 2026); resa
   generale, fluidità e touch restano da verificare voce per voce sul
   telefono.
+
+- **Bocca neutra vera e sincronizzazione Parla** (correzione Betty
+  25 dicembre 2026 03:45 CET; **OK sul telefono Galaxy A15 il
+  25 dicembre 2026 alle 10:41 CET**): niente sorrisetto
+  permanente. Neutro è linea morbida quasi dritta; sorriso solo emozioni
+  positive, frown triste/rabbia/preoccupazione, O sorpresa/paura,
+  asimmetria dubbio/confusione, piatta concentrazione/noia/sonnolenza.
+  Con viso A+B dentro la maschera conservata, D/linguetta solo aperture
+  forti positive; neutro/triste che parla apre ovale sotto linea
+  neutra/frown. Dolce Cuoricino/Sorrisetto/Gattino solo accento positivo,
+  neutro linea, triste frown, parla piccolo ovale. Parla usa envelope
+  visivo simulato con sillabe irregolari, pause e chiusura a fine
+  azione; non è lip-sync fonemico senza audio reale.
+
+- **Naso più alto rispetto alla bocca e blink Livello 0** (concetti
+  eyeBlink/eyeSquint/eyeWide, nessuna camera/live): provati da Betty
+  sul Galaxy A15 insieme alla bocca neutra con **OK il 25 dicembre 2026
+  alle 10:41 CET**.
