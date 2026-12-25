@@ -110,7 +110,7 @@ a servizi esterni. I test usano `node --test`, senza dipendenze aggiuntive.
 - Palpebre morfologiche, iridi a forma variabile e bocca articolata non
   sono ancora nella geometria: apertura/curvatura sono approssimate.
 - Alcuni effetti legacy restano glyph testuali, da ridisegnare in Fase C.
-- UI per emozioni miste non esposta; miscela presente nel motore/test.
+- UI emozioni miste esposta il 25 dic 2026 (vedi sotto), OK di Betty sul Galaxy A15 il 25 dicembre 2026 alle 12:29 CET.
 - **Sopracciglia naturali che toccano le palpebre** (richiesta Betty 24 dic 2026 20:47; correzione 22:07 «toccano le palpebre»; **OK sul telefono Galaxy A15 il 25 dicembre 2026 alle 03:44 CET**): curva morbida rastremata Con viso/Dolce aderente alla palpebra superiore, non alzata verso la testa; scende con chiusura/pesantezza restando a contatto, accompagna sguardo ed emozioni con smorzamento per frame; Semplice senza sopracciglia.
 - Build, test unitari e screenshot headless eseguiti. Clip plane Dolce
   provato da Betty sul Galaxy A15 con **OK** (24 dicembre 2026); resa
@@ -140,3 +140,5 @@ a servizi esterni. I test usano `node --test`, senza dipendenze aggiuntive.
 - **Occhi Dolce 80%** (Betty 25 dicembre 2026, **OK Galaxy A15 25 dicembre 2026 alle 11:22 CET**): occhi rimpiccioliti del 20% attorno ai centri, iride/pupilla/riflessi/ciglia/clip plane/sopracciglia coerenti; sopracciglia restano a contatto con le palpebre.
 
 - **Default Dolce pelle media** (Betty 25 dicembre 2026, **OK Galaxy A15 25 dicembre 2026 alle 11:24 CET**): senza scelta salvata Dolce parte con preset Medio e Ripristina default torna a Medio; una scelta già salvata viene conservata, blu originale resta selezionabile.
+
+- **Emozioni miste e controlli tempi** (Betty 25 dicembre 2026 11:58 CET, **OK Galaxy A15 25 dicembre 2026 alle 12:29 CET**): primaria + secondaria facoltativa con pesi percentuali normalizzati a 100% e mostrati, preset 70% Felicità+30% Sorpresa / 60% Tristezza+40% Affetto / 50% Curiosità+50% Confusione, intensità globale 0-100%, Ascolta/Parla held sopra la miscela, effetti max due uno per emozione, regole anti-contraddizione spiegate in UI. Controlli: durata 1-30 s, velocità comparsa 0,25×-3×, dissolvenza verso neutro 0-5 s, ritorno automatico (default spento, in pausa con Ascolta/Parla) o manuale. API validata `setMixedEmotion` e `resolveEmotionalState` con pesi/controlli. Test 30/30, build e screenshot headless; OK di Betty sul Galaxy A15.

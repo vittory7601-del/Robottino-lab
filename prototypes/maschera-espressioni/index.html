@@ -105,13 +105,61 @@
       </div>
       <div id="expression-groups" class="expression-groups"></div>
     </section>
+    <section class="controls" id="emozioni-miste" aria-labelledby="mixed-heading">
+      <div class="section-heading">
+        <div><h2 id="mixed-heading">Emozioni miste</h2><p>Emozione primaria dai pulsanti sopra, più una secondaria facoltativa con pesi in percentuale.</p></div>
+        <span id="mixed-summary" aria-live="polite">Felice 100%</span>
+      </div>
+      <label class="option-label">Preset di Betty</label>
+      <div class="choice-row" id="mixed-presets" aria-label="Preset emozioni miste"></div>
+      <label class="option-label" for="secondary-emotion">Emozione secondaria</label>
+      <select id="secondary-emotion" class="emotion-select" aria-label="Emozione secondaria"></select>
+      <div class="slider-row">
+        <label for="mix-weight">Peso primaria / secondaria</label>
+        <output id="mix-weight-value" for="mix-weight">100% / 0%</output>
+      </div>
+      <input id="mix-weight" class="intensity-slider" type="range" min="0" max="100" step="5" value="100" aria-label="Peso emozione primaria in percentuale">
+      <div class="intensity-scale"><span>Solo secondaria</span><span>50 / 50</span><span>Solo primaria</span></div>
+      <p class="mix-note">I pesi sono sempre normalizzati a 100%: se imposti 70 e 70, Robottino usa 50% / 50% e te lo mostra. Ascolta e Parla restano azioni sopra la miscela.</p>
+      <details class="mix-rules">
+        <summary>Regole anti-contraddizione (come si mescolano)</summary>
+        <ul id="mix-rules-list"></ul>
+      </details>
+    </section>
     <section class="controls" aria-labelledby="intensity-heading">
       <div class="section-heading">
-        <div><h2 id="intensity-heading">Intensità emotiva</h2><p>Regola quanto è marcata l'espressione.</p></div>
+        <div><h2 id="intensity-heading">Intensità e tempi</h2><p>Quanto è marcata l'espressione, quanto dura e come torna al neutro.</p></div>
         <output id="intensity-value" for="emotion-intensity">60%</output>
+      </div>
+      <div class="slider-row">
+        <label for="emotion-intensity">Intensità globale</label>
       </div>
       <input id="emotion-intensity" class="intensity-slider" type="range" min="0" max="100" step="5" value="60" aria-label="Intensità emotiva">
       <div class="intensity-scale"><span>Delicata</span><span>Intensa</span></div>
+      <div class="slider-row">
+        <label for="hold-duration">Durata emozione</label>
+        <output id="hold-duration-value" for="hold-duration">5 s</output>
+      </div>
+      <input id="hold-duration" class="intensity-slider" type="range" min="1" max="30" step="1" value="5" aria-label="Durata emozione in secondi">
+      <div class="slider-row">
+        <label for="transition-speed">Velocità comparsa</label>
+        <output id="transition-speed-value" for="transition-speed">1×</output>
+      </div>
+      <input id="transition-speed" class="intensity-slider" type="range" min="0.25" max="3" step="0.25" value="1" aria-label="Velocità di comparsa">
+      <div class="intensity-scale"><span>Lenta</span><span>Normale</span><span>Rapida</span></div>
+      <div class="slider-row">
+        <label for="fade-duration">Dissolvenza verso neutro</label>
+        <output id="fade-duration-value" for="fade-duration">0,9 s</output>
+      </div>
+      <input id="fade-duration" class="intensity-slider" type="range" min="0" max="5" step="0.1" value="0.9" aria-label="Dissolvenza verso neutro in secondi">
+      <label class="lash-toggle">
+        <input type="checkbox" id="auto-return">
+        Ritorno automatico al neutro dopo la durata
+      </label>
+      <div class="choice-row return-row">
+        <button type="button" id="return-neutral">Torna al neutro ora</button>
+        <span id="return-status" class="return-status" aria-live="polite">Ritorno manuale</span>
+      </div>
       <p id="effect-description" class="effect-description" aria-live="polite">Effetti visivi: scintille</p>
     </section>
     <p id="prototype-note">Prima evoluzione del motore emotivo: posa facciale parametrica, livelli e effetti manga. Non modifica Robottino Adult.</p>
