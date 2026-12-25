@@ -16,6 +16,9 @@ import {
   makeDolceSkinPalette, parseDolceSkinPaletteFile,
   parseStoredDolceSkinPalette, serializeDolceSkinPalette, mixHexColors
 } from './dolce-skin-palette.js';
+import {
+  EFFECT_CATALOG, EFFECT_GROUPS, normalizeEffectControls, resolveEffectDescriptor
+} from './manga-effects.js';
 import './style.css';
 
 const viewport = document.querySelector('#viewport');
@@ -63,6 +66,8 @@ let secondaryEmotion = null;
 let primaryWeight = 100;
 let secondaryWeight = 0;
 let timingControls = normalizeTimingControls({});
+let effectControls = normalizeEffectControls({});
+let previewEffect = null;
 let heldAction = null;
 let resolvedEmotion = null;
 let autoReturnTimer = null;
@@ -74,7 +79,8 @@ function currentIntent() {
     primaryWeight, secondaryWeight,
     intensity: emotionIntensity,
     action: heldAction,
-    controls: timingControls
+    controls: timingControls,
+    effectControls
   });
 }
 
@@ -258,30 +264,103 @@ returnNeutralButton?.addEventListener('click', () => returnToNeutral());
 
 function renderEmotionEffects() {
   if (!effectLayer || !resolvedEmotion) return;
+  effectLayer.style.transition = `opacity ${effectControls.fadeMs}ms ease`;
   effectLayer.replaceChildren();
-  resolvedEmotion.effectDescriptors.forEach((effect, index) => {
+  const descriptors = previewEffect
+    ? [resolveEffectDescriptor(previewEffect, {
+        intensity: Math.max(emotionIntensity, 0.6), controls: effectControls
+      })]
+    : resolvedEmotion.effectDescriptors;
+  descriptors.forEach((effect, index) => {
     const mark = document.createElement('span');
-    mark.className = 'emotion-mark';
+    mark.className = `emotion-mark fx-anim-${effect.animation}`;
     mark.dataset.effect = effect.name;
     mark.style.left = `${effect.anchor.x * 100}%`;
     mark.style.top = `${effect.anchor.y * 100}%`;
+    mark.style.setProperty('--effect-color', effect.color);
     mark.style.setProperty('--effect-size', String(effect.size));
     mark.style.setProperty('--effect-rotation', `${effect.rotation}deg`);
     mark.style.setProperty('--effect-intensity', String(0.35 + effect.intensity * 0.65));
     mark.style.setProperty('--effect-delay', `${index * 160}ms`);
     mark.style.setProperty('--effect-duration', `${effect.durationMs / effect.speed}ms`);
-    if (effect.svg) {
-      mark.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${effect.svg}</svg>`;
-    } else {
-      mark.textContent = effect.glyph;
-    }
+    mark.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${effect.svg}</svg>`;
     effectLayer.append(mark);
   });
-  const names = resolvedEmotion.effectDescriptors.map(effect => effect.label.toLowerCase());
-  effectDescription.textContent = names.length
-    ? `Effetti visivi: ${names.join(', ')}`
-    : 'Nessun effetto grafico aggiuntivo';
+  const names = descriptors.map(effect => effect.label.toLowerCase());
+  effectDescription.textContent = previewEffect
+    ? `Anteprima effetto: ${names.join(', ')} (tocca di nuovo per tornare all'emozione)`
+    : names.length
+      ? `Effetti visivi: ${names.join(', ')}`
+      : 'Nessun effetto grafico aggiuntivo';
 }
+
+// --- Fase C: controlli + anteprima catalogo effetti manga ---
+const effectsEnabledInput = document.querySelector('#effects-enabled');
+const effectSizeInput = document.querySelector('#effect-size');
+const effectSizeValue = document.querySelector('#effect-size-value');
+const effectSpeedInput = document.querySelector('#effect-speed');
+const effectSpeedValue = document.querySelector('#effect-speed-value');
+const effectFadeInput = document.querySelector('#effect-fade');
+const effectFadeValue = document.querySelector('#effect-fade-value');
+const effectsSummaryEl = document.querySelector('#effects-summary');
+const effectPreviewGroupsEl = document.querySelector('#effect-preview-groups');
+const effectPreviewButtons = [];
+for (const [groupLabel, names] of EFFECT_GROUPS) {
+  const group = document.createElement('div');
+  group.className = 'effect-preview-group';
+  const heading = document.createElement('h3');
+  heading.textContent = groupLabel;
+  group.append(heading);
+  const grid = document.createElement('div');
+  grid.className = 'effect-preview-grid';
+  for (const name of names) {
+    const effect = EFFECT_CATALOG[name];
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.effectPreview = name;
+    button.style.color = effect.color;
+    button.innerHTML = `<svg viewBox="0 0 100 100" aria-hidden="true">${effect.svg(2)}</svg><span>${effect.label}</span>`;
+    button.addEventListener('click', () => setPreviewEffect(previewEffect === name ? null : name));
+    grid.append(button);
+    effectPreviewButtons.push(button);
+  }
+  group.append(grid);
+  effectPreviewGroupsEl?.append(group);
+}
+function refreshEffectUI() {
+  if (effectsEnabledInput) effectsEnabledInput.checked = effectControls.enabled;
+  if (effectSizeInput) effectSizeInput.value = String(Math.round(effectControls.sizeScale * 100));
+  if (effectSizeValue) effectSizeValue.textContent = `${Math.round(effectControls.sizeScale * 100)}%`;
+  if (effectSpeedInput) effectSpeedInput.value = String(effectControls.speedScale);
+  if (effectSpeedValue) effectSpeedValue.textContent = `${effectControls.speedScale.toLocaleString('it-IT')}×`;
+  if (effectFadeInput) effectFadeInput.value = String(effectControls.fadeMs / 1000);
+  if (effectFadeValue) effectFadeValue.textContent = formatSeconds(effectControls.fadeMs);
+  if (effectsSummaryEl) {
+    effectsSummaryEl.textContent = !effectControls.enabled
+      ? 'Spenti'
+      : previewEffect ? `Anteprima: ${EFFECT_CATALOG[previewEffect].label}` : 'Attivi';
+  }
+  effectPreviewButtons.forEach(button =>
+    button.classList.toggle('active', button.dataset.effectPreview === previewEffect));
+}
+function setEffectControls(controls) {
+  effectControls = normalizeEffectControls({ ...effectControls, ...controls });
+  refreshEffectUI();
+  retargetPose(0.35);
+}
+function setPreviewEffect(name) {
+  previewEffect = name && EFFECT_CATALOG[name] ? name : null;
+  refreshEffectUI();
+  renderEmotionEffects();
+}
+effectsEnabledInput?.addEventListener('change', event =>
+  setEffectControls({ enabled: event.target.checked }));
+effectSizeInput?.addEventListener('input', event =>
+  setEffectControls({ sizeScale: Number(event.target.value) / 100 }));
+effectSpeedInput?.addEventListener('input', event =>
+  setEffectControls({ speedScale: Number(event.target.value) }));
+effectFadeInput?.addEventListener('input', event =>
+  setEffectControls({ fadeMs: Number(event.target.value) * 1000 }));
 
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 30);
@@ -1192,6 +1271,8 @@ function retargetPose(durationScale = 1, durationMsOverride = null) {
 function setExpression(name) {
   if (!labels[name]) return;
   expression = name;
+  previewEffect = null;
+  refreshEffectUI();
   if (name === 'ascolta' || name === 'parla') {
     // Held action composes over the current mix; tapping it again releases it.
     heldAction = heldAction === name ? null : name;
@@ -1630,6 +1711,13 @@ function updateFace(dt, time) {
   }
   const action = params.get('azione');
   if (action === 'ascolta' || action === 'parla') heldAction = action;
+  effectControls = normalizeEffectControls({
+    enabled: params.get('effetti') === 'off' ? false : effectControls.enabled,
+    sizeScale: params.has('effetti-dimensione') ? Number(params.get('effetti-dimensione')) : effectControls.sizeScale,
+    speedScale: params.has('effetti-velocita') ? Number(params.get('effetti-velocita')) : effectControls.speedScale,
+    fadeMs: params.has('effetti-dissolvenza') ? Number(params.get('effetti-dissolvenza')) * 1000 : effectControls.fadeMs
+  });
+  if (EFFECT_CATALOG[params.get('effetto')]) previewEffect = params.get('effetto');
   timingControls = normalizeTimingControls({
     holdMs: params.has('durata') ? Number(params.get('durata')) * 1000 : timingControls.holdMs,
     transitionSpeed: params.has('velocita') ? Number(params.get('velocita')) : timingControls.transitionSpeed,
@@ -1638,6 +1726,7 @@ function updateFace(dt, time) {
   });
 })();
 refreshMixedUI();
+refreshEffectUI();
 retargetPose();
 scheduleAutoReturn();
 
@@ -1676,6 +1765,8 @@ window.__robottinoLab = {
   setSecondaryEmotion,
   setMixWeights,
   setTimingControls,
+  setEffectControls,
+  setPreviewEffect,
   returnToNeutral,
   setMask: setMaskType,
   setDolceSkinPalette,
@@ -1693,7 +1784,7 @@ window.__robottinoLab = {
   },
   getState: () => ({
     baselineEmotion, secondaryEmotion, primaryWeight, secondaryWeight,
-    heldAction, emotionIntensity, timingControls,
+    heldAction, emotionIntensity, timingControls, effectControls, previewEffect,
     autoReturnPending: autoReturnTimer !== null,
     mixSummary: mixSummaryText(),
     maskType, eyelashesEnabled, dolceSkinPalette,

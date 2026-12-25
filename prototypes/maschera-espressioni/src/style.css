@@ -141,3 +141,63 @@ h2 { margin:0 0 4px; font-size:19px; font-weight:700; letter-spacing:-.02em; }
 .return-row { margin-top:12px; }
 .return-status { color:#91afd2; font-size:11px; }
 #mixed-presets button { min-height:40px; }
+
+/* Fase C: libreria effetti manga (Betty, 25 dic 2026) */
+#effects-summary { color:#7ce4f7; font-size:12px; font-weight:800; text-align:right; }
+.emotion-mark { color:var(--effect-color,#fff2a8); }
+.emotion-mark svg .fx-core { fill:rgba(8,27,54,.55); }
+.emotion-mark svg .fx-line { fill:none; stroke:currentColor; stroke-width:7; stroke-linecap:round; }
+.emotion-mark.fx-anim-float { animation-name:fx-float; }
+.emotion-mark.fx-anim-pop { animation-name:emotion-pop; }
+.emotion-mark.fx-anim-pulse { animation-name:fx-pulse; }
+.emotion-mark.fx-anim-shake { animation-name:fx-shake; }
+.emotion-mark.fx-anim-drift { animation-name:fx-drift; }
+.emotion-mark.fx-anim-spin { animation-name:fx-spin; }
+.emotion-mark.fx-anim-bounce { animation-name:fx-bounce; }
+@keyframes fx-float {
+  0% { opacity:0; transform:translateY(12px) scale(.7) rotate(var(--effect-rotation,0deg)); }
+  20%,80% { opacity:var(--effect-intensity); }
+  50% { transform:translateY(-12px) scale(1) rotate(var(--effect-rotation,0deg)); }
+  100% { opacity:0; transform:translateY(-24px) scale(.9) rotate(var(--effect-rotation,0deg)); }
+}
+@keyframes fx-pulse {
+  0%,100% { opacity:0; transform:scale(.6) rotate(var(--effect-rotation,0deg)); }
+  25%,75% { opacity:var(--effect-intensity); }
+  50% { opacity:var(--effect-intensity); transform:scale(1.18) rotate(var(--effect-rotation,0deg)); }
+}
+@keyframes fx-shake {
+  0%,100% { opacity:0; transform:translateX(0) scale(.8) rotate(var(--effect-rotation,0deg)); }
+  15%,85% { opacity:var(--effect-intensity); }
+  30% { transform:translateX(-5px) scale(1.08) rotate(calc(var(--effect-rotation,0deg) - 7deg)); }
+  50% { transform:translateX(5px) scale(1.08) rotate(calc(var(--effect-rotation,0deg) + 7deg)); }
+  70% { transform:translateX(-4px) scale(1.04) rotate(var(--effect-rotation,0deg)); }
+}
+@keyframes fx-drift {
+  0% { opacity:0; transform:translate(0,-16px) scale(.8) rotate(var(--effect-rotation,0deg)); }
+  25%,75% { opacity:var(--effect-intensity); }
+  100% { opacity:0; transform:translate(-6px,20px) scale(.95) rotate(var(--effect-rotation,0deg)); }
+}
+@keyframes fx-spin {
+  0% { opacity:0; transform:scale(.6) rotate(calc(var(--effect-rotation,0deg) - 40deg)); }
+  25%,75% { opacity:var(--effect-intensity); }
+  50% { transform:scale(1.1) rotate(var(--effect-rotation,0deg)); }
+  100% { opacity:0; transform:scale(.85) rotate(calc(var(--effect-rotation,0deg) + 40deg)); }
+}
+@keyframes fx-bounce {
+  0%,100% { opacity:0; transform:translateY(10px) scale(.7) rotate(var(--effect-rotation,0deg)); }
+  20%,80% { opacity:var(--effect-intensity); }
+  40% { transform:translateY(-14px) scale(1.08) rotate(var(--effect-rotation,0deg)); }
+  60% { transform:translateY(-3px) scale(1) rotate(var(--effect-rotation,0deg)); }
+}
+.effect-preview-groups { display:grid; gap:12px; margin-top:14px; }
+.effect-preview-group h3 { margin:0 0 7px; color:#8fb6dd; font-size:11px; font-weight:800; letter-spacing:.1em; text-transform:uppercase; }
+.effect-preview-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(86px,1fr)); gap:8px; }
+.effect-preview-grid button {
+  min-height:64px; border:1px solid rgba(144,189,233,.25); border-radius:13px;
+  padding:8px 5px; color:#dcecff; background:#17365d; cursor:pointer;
+  display:grid; place-items:center; gap:3px; font-size:11px; line-height:1.15;
+}
+.effect-preview-grid button svg { width:34px; height:34px; fill:currentColor; overflow:visible; }
+.effect-preview-grid button svg .fx-core { fill:rgba(8,27,54,.55); }
+.effect-preview-grid button svg .fx-line { fill:none; stroke:currentColor; stroke-width:7; stroke-linecap:round; }
+.effect-preview-grid button.active { background:#17617f; border-color:#65dff4; color:#fff; }

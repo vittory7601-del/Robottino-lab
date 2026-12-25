@@ -15,6 +15,11 @@
 import {
   NEUTRAL_POSE, makePose, applyIntensity, blendPoses, clamp, clampGaze
 } from './face-pose.js';
+import {
+  EFFECT_CATALOG, MAX_EFFECTS, effectDescriptorsFor, normalizeEffectControls
+} from './manga-effects.js';
+
+export { EFFECT_CATALOG, MAX_EFFECTS, normalizeEffectControls };
 
 export { NEUTRAL_POSE };
 
@@ -118,7 +123,7 @@ export const EMOTION_CATALOG = {
     mouth: { curve: 0.95, open: 0.68, width: 1.18, y: 0.04 },
     cheek: { blush: 0.7 },
     head: { pitch: -0.08, bobAmp: 0.024, bobFreq: 1.8, swayAmp: 0.012, swayFreq: 1 }, motionAmp: 1.5
-  }, ['star', 'exclamation'], 'gentle-bounce', 260, 'snap', [3600, 7000]),
+  }, ['music-note', 'star'], 'gentle-bounce', 260, 'snap', [3600, 7000]),
   tenerezza: emo('Tenerezza', 'affetto', {
     ...bothEyes({ open: 0.72, width: 1, height: 0.85, arc: 1, y: -0.03 }),
     eyelid: { heaviness: 0.25 }, eyelashes: { amount: 1, length: 1.08, curl: 0.52 },
@@ -126,7 +131,7 @@ export const EMOTION_CATALOG = {
     mouth: { curve: 0.55, width: 0.85 },
     cheek: { blush: 0.9, size: 1.1 }, gaze: { x: 0, y: -0.15 },
     head: { tilt: 0.16, pitch: 0.08, bobAmp: 0.006, bobFreq: 0.4, swayAmp: 0.008, swayFreq: 0.3 }, motionAmp: 0.6
-  }, ['heart'], 'breathing', 650, 'gentle', [2000, 3800]),
+  }, ['heart', 'flower'], 'breathing', 650, 'gentle', [2000, 3800]),
   affetto: emo('Affetto', 'affetto', {
     ...bothEyes({ open: 0.62, width: 1.02, height: 0.8, arc: 1 }),
     eyelashes: { amount: 1.04, length: 1.12, curl: 0.55 },
@@ -151,7 +156,7 @@ export const EMOTION_CATALOG = {
     mouth: { curve: -0.55, width: 0.9, asymmetry: 0.35, y: -0.18 },
     gaze: { x: 0.25, y: -0.4 },
     head: { pitch: 0.18, yaw: 0.1, bobAmp: 0.003, bobFreq: 0.25 }, motionAmp: 0.45
-  }, ['sweat'], 'slow-sway', 600, 'gentle', [1800, 3400]),
+  }, ['cloud', 'sweat'], 'slow-sway', 600, 'gentle', [1800, 3400]),
   rabbia: emo('Rabbia', 'rabbia', {
     eyeL: { open: 0.72, width: 1.05, height: 0.78, tilt: -0.45 },
     eyeR: { open: 0.72, width: 1.05, height: 0.78, tilt: 0.45 },
@@ -161,7 +166,7 @@ export const EMOTION_CATALOG = {
     mouth: { curve: -0.45, width: 0.82, asymmetry: 0.2, y: -0.1 },
     cheek: { blush: 0.35 },
     head: { pitch: 0.14, bobAmp: 0.006, bobFreq: 2.2, swayAmp: 0.004, swayFreq: 1.8 }, motionAmp: 1.2
-  }, ['anger-mark', 'exclamation'], 'quick-recoil', 240, 'snap', [4000, 8000]),
+  }, ['anger-mark', 'lightning'], 'quick-recoil', 240, 'snap', [4000, 8000]),
   frustrazione: emo('Frustrazione', 'rabbia', {
     eyeL: { open: 0.78, width: 1, height: 0.82, tilt: -0.3 },
     eyeR: { open: 0.85, width: 1, height: 0.88, tilt: 0.18 },
@@ -226,7 +231,7 @@ export const EMOTION_CATALOG = {
     mouth: { curve: -0.1, width: 0.85, asymmetry: 0.85 },
     gaze: { x: -0.4, y: 0.25 },
     head: { tilt: -0.22, yaw: -0.14, bobAmp: 0.005, bobFreq: 0.6, swayAmp: 0.01, swayFreq: 0.45 }, motionAmp: 0.8
-  }, ['question', 'attention-lines'], 'slow-sway', 400, 'smooth', [2400, 4800]),
+  }, ['spiral', 'question'], 'slow-sway', 400, 'smooth', [2400, 4800]),
   dubbio: emo('Dubbio', 'confusione', {
     ...bothEyes({ open: 0.95, width: 1, height: 1 }),
     browL: { lift: 0.75, curve: 0.5, gap: 1.18 },
@@ -241,7 +246,7 @@ export const EMOTION_CATALOG = {
     mouth: { curve: 0, width: 0.72, y: -0.06 },
     gaze: { x: 0, y: -0.1 },
     head: { pitch: 0.1, bobAmp: 0.002, bobFreq: 0.3, swayAmp: 0.002, swayFreq: 0.2 }, motionAmp: 0.3
-  }, [], 'breathing', 520, 'gentle', [3800, 7000]),
+  }, ['attention-lines'], 'breathing', 520, 'gentle', [3800, 7000]),
   pensiero: emo('Pensiero', 'pensiero', {
     ...bothEyes({ open: 0.92, width: 1, height: 0.96 }),
     browL: { lift: 0.55, curve: 0.45, gap: 1.1 },
@@ -249,7 +254,7 @@ export const EMOTION_CATALOG = {
     mouth: { curve: 0.02, width: 0.78, asymmetry: 0.55 },
     gaze: { x: 0.55, y: 0.5 },
     head: { tilt: 0.2, yaw: 0.16, pitch: -0.05, bobAmp: 0.004, bobFreq: 0.4, swayAmp: 0.005, swayFreq: 0.3 }, motionAmp: 0.5
-  }, ['ellipsis', 'question'], 'slow-sway', 560, 'gentle', [3000, 6000]),
+  }, ['thought-bubble', 'ellipsis'], 'slow-sway', 560, 'gentle', [3000, 6000]),
   noia: emo('Noia', 'stanchezza', {
     ...bothEyes({ open: 0.58, width: 0.98, height: 0.68 }),
     eyelid: { heaviness: 0.72 },
@@ -257,7 +262,7 @@ export const EMOTION_CATALOG = {
     mouth: { curve: -0.14, width: 0.85, asymmetry: 0.4, y: -0.1 },
     gaze: { x: -0.55, y: -0.1 },
     head: { tilt: -0.12, pitch: 0.12, bobAmp: 0.004, bobFreq: 0.25, swayAmp: 0.008, swayFreq: 0.2 }, motionAmp: 0.35
-  }, ['ellipsis'], 'slow-sway', 700, 'gentle', [1400, 2800]),
+  }, ['cloud', 'ellipsis'], 'slow-sway', 700, 'gentle', [1400, 2800]),
   sonnolenza: emo('Sonnolenza', 'stanchezza', {
     ...bothEyes({ open: 0.34, width: 0.96, height: 0.52, arc: 1, flip: 1 }),
     ...bothSimple({ top: 0.10, bottom: 0.06, curve: -0.15 }),
@@ -266,7 +271,7 @@ export const EMOTION_CATALOG = {
     mouth: { curve: 0, open: 0.28, width: 0.6, oShape: 0.72, y: -0.08 },
     gaze: { x: 0, y: -0.4 },
     head: { pitch: 0.3, bobAmp: 0.016, bobFreq: 0.32, swayAmp: 0.01, swayFreq: 0.22 }, motionAmp: 0.5
-  }, ['sleep-z'], 'breathing', 850, 'gentle', [1100, 2400]),
+  }, ['sleep-z', 'cloud'], 'breathing', 850, 'gentle', [1100, 2400]),
   orgoglio: emo('Orgoglio', 'orgoglio', {
     ...bothEyes({ open: 0.8, width: 1.02, height: 0.86, arc: 1 }),
     ...bothBrows({ lift: 0.4, curve: 0.45 }),
@@ -281,7 +286,7 @@ export const EMOTION_CATALOG = {
     mouth: { curve: 0.72, width: 1.02, y: 0.05 },
     cheek: { blush: 0.6 },
     head: { tilt: 0.08, bobAmp: 0.006, bobFreq: 0.45, swayAmp: 0.006, swayFreq: 0.32 }, motionAmp: 0.55
-  }, ['sparkles', 'heart'], 'breathing', 600, 'gentle', [2200, 4400]),
+  }, ['flower', 'sparkles'], 'breathing', 600, 'gentle', [2200, 4400]),
   imbarazzo: emo('Imbarazzo', 'imbarazzo', {
     ...bothEyes({ open: 0.88, width: 1, height: 0.94, y: -0.04 }),
     ...bothBrows({ lift: 0.6, innerTilt: 0.75, outerTilt: -0.3, curve: -0.15, gap: 1.12 }),
@@ -328,63 +333,10 @@ export const EMOTION_CATALOG = {
 };
 
 /**
- * Parametric manga effects. anchor is a stage-relative position beside the
- * face (never over it); size/rotation/speed/duration/intensity are tuned by
- * the resolved emotional intensity. Pilot effects (heart, question, sweat,
- * tear) carry original SVG artwork drawn for Robottino — no system emoji,
- * no copied artwork. Legacy glyph effects remain as text marks for now.
+ * Manga effects live in manga-effects.js (Fase C modular library: original
+ * parametric SVG, closed catalog, anchors beside the face, max two marks).
+ * EFFECT_CATALOG / MAX_EFFECTS are re-exported above for adapters.
  */
-export const EFFECT_CATALOG = {
-  heart: {
-    label: 'Cuore', family: 'affetto', pilot: true,
-    anchor: { x: 0.8, y: 0.2 }, size: 1, rotation: -8, speed: 1, durationMs: 1600,
-    svg: '<path d="M50 84 C20 60 8 42 8 27 C8 13 19 4 31 4 C41 4 48 10 50 18 C52 10 59 4 69 4 C81 4 92 13 92 27 C92 42 80 60 50 84 Z"/>'
-  },
-  question: {
-    label: 'Punto interrogativo', family: 'confusione', pilot: true,
-    anchor: { x: 0.82, y: 0.16 }, size: 1, rotation: 7, speed: 1, durationMs: 1500,
-    svg: '<path d="M50 6 C68 6 82 18 82 34 C82 52 58 56 55 70 L54 78 L42 78 L43 66 C45 52 66 48 66 35 C66 26 59 20 50 20 C41 20 35 26 34 34 L19 31 C21 16 34 6 50 6 Z"/><circle cx="48" cy="92" r="7"/>'
-  },
-  sweat: {
-    label: 'Goccia di sudore', family: 'imbarazzo', pilot: true,
-    anchor: { x: 0.84, y: 0.3 }, size: 0.85, rotation: 12, speed: 1.15, durationMs: 1300,
-    svg: '<path d="M50 4 C50 4 16 46 16 66 C16 84 31 96 50 96 C69 96 84 84 84 66 C84 46 50 4 50 4 Z"/><path class="fx-shine" d="M34 62 C34 52 40 44 46 38 C40 48 38 55 38 64 Z"/>'
-  },
-  tear: {
-    label: 'Lacrima', family: 'tristezza', pilot: true,
-    anchor: { x: 0.17, y: 0.42 }, size: 0.7, rotation: -6, speed: 0.8, durationMs: 1800,
-    svg: '<path d="M50 4 C50 4 16 46 16 66 C16 84 31 96 50 96 C69 96 84 84 84 66 C84 46 50 4 50 4 Z"/>'
-  },
-  sparkles: { label: 'Scintille', glyph: '✦', family: 'gioia', anchor: { x: 0.16, y: 0.18 }, size: 0.9, rotation: 0, speed: 1.1, durationMs: 1400 },
-  exclamation: { label: 'Esclamazione', glyph: '!', family: 'sorpresa', anchor: { x: 0.18, y: 0.15 }, size: 1.05, rotation: -5, speed: 1.2, durationMs: 1200 },
-  star: {
-    label: 'Stellina', family: 'meraviglia', pilot: true,
-    anchor: { x: 0.17, y: 0.17 }, size: 0.95, rotation: 10, speed: 1.1, durationMs: 1400,
-    svg: '<path d="M50 3 L61 37 L97 37 L68 58 L79 93 L50 71 L21 93 L32 58 L3 37 L39 37 Z"/>'
-  },
-  'anger-mark': {
-    label: 'Segno di rabbia', family: 'rabbia', pilot: true,
-    anchor: { x: 0.83, y: 0.17 }, size: 0.95, rotation: 0, speed: 1.25, durationMs: 1200,
-    svg: '<path d="M46 4 L54 4 L54 34 L84 14 L90 22 L62 44 L96 46 L96 56 L62 56 L88 80 L81 88 L54 66 L54 96 L46 96 L46 66 L19 88 L12 80 L38 56 L4 56 L4 46 L38 44 L10 22 L16 14 L46 34 Z"/>'
-  },
-  'sleep-z': {
-    label: 'Z del sonno', family: 'stanchezza', pilot: true,
-    anchor: { x: 0.81, y: 0.16 }, size: 0.95, rotation: 6, speed: 0.7, durationMs: 2100,
-    svg: '<path d="M18 14 L84 14 L84 28 L42 72 L84 72 L84 86 L16 86 L16 72 L58 28 L18 28 Z"/>'
-  },
-  ellipsis: {
-    label: 'Puntini di pensiero', family: 'pensiero', pilot: true,
-    anchor: { x: 0.82, y: 0.22 }, size: 0.9, rotation: 0, speed: 0.85, durationMs: 1700,
-    svg: '<circle cx="20" cy="58" r="11"/><circle cx="50" cy="46" r="13"/><circle cx="80" cy="34" r="15"/>'
-  },
-  anger: { label: 'Rabbia', glyph: '💢', family: 'rabbia', anchor: { x: 0.82, y: 0.18 }, size: 1, rotation: 0, speed: 1.2, durationMs: 1300 },
-  sleep: { label: 'Sonno', glyph: 'Z', family: 'stanchezza', anchor: { x: 0.8, y: 0.16 }, size: 1, rotation: 6, speed: 0.7, durationMs: 2000 },
-  attention: { label: 'Attenzione', glyph: '⁉', family: 'attenzione', anchor: { x: 0.82, y: 0.16 }, size: 1, rotation: 0, speed: 1.1, durationMs: 1300 },
-  'attention-lines': { label: 'Linee di attenzione', glyph: '〰', family: 'attenzione', anchor: { x: 0.16, y: 0.3 }, size: 0.9, rotation: 0, speed: 1, durationMs: 1400 },
-  'speech-bubble': { label: 'Fumetto', glyph: '…', family: 'comunicazione', anchor: { x: 0.82, y: 0.24 }, size: 0.95, rotation: 0, speed: 0.9, durationMs: 1600 }
-};
-
-export const MAX_EFFECTS = 2;
 
 /** Declared synonyms for the future AI vocabulary; UI shows canonical names. */
 export const EMOTION_SYNONYMS = {
@@ -419,7 +371,7 @@ function catalogEntry(name) {
  * `primary` may be an emotion or a held action (ascolta/parla); when it is
  * an action, `baseline` keeps the emotion underneath it.
  */
-export function createEmotionalIntent(primary, intensity = 0.6, secondary = null, secondaryIntensity = 0, baseline = 'neutro') {
+export function createEmotionalIntent(primary, intensity = 0.6, secondary = null, secondaryIntensity = 0, baseline = 'neutro', effectControls = null) {
   catalogEntry(primary);
   if (secondary) catalogEntry(secondary);
   catalogEntry(baseline);
@@ -428,29 +380,13 @@ export function createEmotionalIntent(primary, intensity = 0.6, secondary = null
     intensity: clamp(Number(intensity) || 0, 0, 1),
     secondary: secondary ? resolveEmotionName(secondary) : null,
     secondaryIntensity: secondary ? clamp(Number(secondaryIntensity) || 0, 0, 1) : 0,
-    baseline: resolveEmotionName(baseline)
+    baseline: resolveEmotionName(baseline),
+    effectControls: normalizeEffectControls(effectControls ?? {})
   };
 }
 
-function effectDescriptors(names, intensity) {
-  // Quantity follows intensity: nothing at 0, one mark when delicate,
-  // up to MAX_EFFECTS when the emotion is clearly present.
-  const count = intensity <= 0.02 ? 0 : intensity < 0.35 ? 1 : MAX_EFFECTS;
-  return [...new Set(names)].slice(0, count).map(name => {
-    const effect = EFFECT_CATALOG[name];
-    return {
-      name,
-      label: effect.label,
-      glyph: effect.glyph ?? null,
-      svg: effect.svg ?? null,
-      anchor: { ...effect.anchor },
-      size: effect.size * (0.55 + intensity * 0.75),
-      rotation: effect.rotation,
-      speed: effect.speed * (0.8 + intensity * 0.5),
-      durationMs: effect.durationMs,
-      intensity
-    };
-  });
+function effectDescriptors(names, intensity, effectControls = null) {
+  return effectDescriptorsFor(names, intensity, effectControls);
 }
 
 /**
@@ -535,8 +471,9 @@ export function resolveEmotionalIntent(intent) {
       mouthScale: pose.mouth.width,
       mouth: pose.mouth.oShape > 0.5 ? 'o' : pose.mouth.open > 0.35 ? 'open' : pose.mouth.curve <= -0.18 ? 'frown' : pose.mouth.curve >= 0.18 ? 'smile' : 'neutral'
     },
-    effects: effectDescriptors(effectNames, intensity).map(effect => effect.name),
-    effectDescriptors: effectDescriptors(effectNames, intensity),
+    effectControls: normalizeEffectControls(intent.effectControls ?? {}),
+    effects: effectDescriptors(effectNames, intensity, intent.effectControls).map(effect => effect.name),
+    effectDescriptors: effectDescriptors(effectNames, intensity, intent.effectControls),
     motion: primary.motion,
     motionAmp: pose.motionAmp * (0.35 + intensity * 0.65),
     timing: { ...timingSource.timing },
@@ -622,7 +559,7 @@ function emotionEntry(name, role) {
 export function createMixedIntent({
   primary = 'neutro', secondary = null,
   primaryWeight = 100, secondaryWeight = 0,
-  intensity = 0.6, action = null, controls = null
+  intensity = 0.6, action = null, controls = null, effectControls = null
 } = {}) {
   emotionEntry(primary, 'primary');
   if (secondary) emotionEntry(secondary, 'secondary');
@@ -639,7 +576,8 @@ export function createMixedIntent({
     ...weights,
     intensity: clamp(Number(intensity) || 0, 0, 1),
     action: action ? resolveEmotionName(action) : null,
-    controls: normalizeTimingControls(controls ?? {})
+    controls: normalizeTimingControls(controls ?? {}),
+    effectControls: normalizeEffectControls(effectControls ?? {})
   };
 }
 
@@ -686,7 +624,7 @@ export function resolveMixedIntent(intent) {
     effectNames.splice(1, 0, ...EMOTION_CATALOG[actionName].effects);
   }
   const timingSource = actionName ? EMOTION_CATALOG[actionName] : primary;
-  const descriptors = effectDescriptors(effectNames, intensity);
+  const descriptors = effectDescriptors(effectNames, intensity, intent.effectControls);
   const mixLabel = secondary && weights.secondaryWeight > 0
     ? `${primary.label} ${weights.primaryWeight}% + ${secondary.label} ${weights.secondaryWeight}%`
     : primary.label;
@@ -700,6 +638,7 @@ export function resolveMixedIntent(intent) {
     label: mixLabel,
     intensity,
     controls,
+    effectControls: normalizeEffectControls(intent.effectControls ?? {}),
     pose,
     face: {
       eyeScaleX: pose.eyeL.width, eyeScaleY: pose.eyeL.height * pose.eyeL.open,
@@ -723,17 +662,17 @@ export function resolveMixedIntent(intent) {
 }
 
 /** Convenience state API for a future AI link: validated, catalog-closed. */
-export function resolveEmotionalState({ emotion = 'neutro', action = null, intensity = 0.6, secondary = null, secondaryIntensity = 0, gaze = null, primaryWeight = null, secondaryWeight = null, controls = null } = {}) {
-  const weighted = primaryWeight !== null || secondaryWeight !== null || controls !== null;
+export function resolveEmotionalState({ emotion = 'neutro', action = null, intensity = 0.6, secondary = null, secondaryIntensity = 0, gaze = null, primaryWeight = null, secondaryWeight = null, controls = null, effectControls = null } = {}) {
+  const weighted = primaryWeight !== null || secondaryWeight !== null || controls !== null || effectControls !== null;
   const resolved = weighted
     ? resolveMixedIntent(createMixedIntent({
         primary: emotion, secondary,
         primaryWeight: primaryWeight ?? 100, secondaryWeight: secondaryWeight ?? 0,
-        intensity, action, controls
+        intensity, action, controls, effectControls
       }))
     : action
-      ? resolveEmotionalIntent(createEmotionalIntent(action, intensity, secondary, secondaryIntensity, emotion))
-      : resolveEmotionalIntent(createEmotionalIntent(emotion, intensity, secondary, secondaryIntensity));
+      ? resolveEmotionalIntent(createEmotionalIntent(action, intensity, secondary, secondaryIntensity, emotion, effectControls))
+      : resolveEmotionalIntent(createEmotionalIntent(emotion, intensity, secondary, secondaryIntensity, 'neutro', effectControls));
   if (gaze) resolved.pose.gaze = clampGaze(gaze.x, gaze.y);
   return resolved;
 }
