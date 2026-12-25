@@ -10,7 +10,8 @@ import {
   blendPoses, createTransition, sampleTransition, blinkEnvelope, clampGaze,
   mouthRenderParams, MOUTH_D_START, MOUTH_D_FULL, mouthInsideMask, mouthExtents, MASK_PLATE_BOUNDS,
   eyelashRenderParams, donutEyeRenderParams, dolceLidRenderParams,
-  noseRenderParams, simpleEyeRenderParams, dampFactor, browRenderParams
+  noseRenderParams, NOSE_Y, MOUTH_Y, blinkCalibrationParams, simpleEyeRenderParams, dampFactor, browRenderParams,
+  speakingMouthParams, dolceMouthRenderParams
 } from '../src/face-pose.js';
 
 const FASE_B = ['gioia', 'entusiasmo', 'tenerezza', 'affetto', 'tristezza',
@@ -83,7 +84,9 @@ test('precedenza Parla/Ascolta: azioni held sopra la baseline', () => {
   assert.ok(listening.pose.cheek.blush > 0, 'baseline felice resta leggibile');
   const speaking = resolveEmotionalState({ emotion: 'triste', action: 'parla', intensity: 1 });
   assert.equal(speaking.action, 'parla');
-  assert.ok(speaking.pose.mouth.open >= 0.7, 'bocca parla sopra baseline triste');
+  assert.ok(speaking.pose.mouth.open >= 0.45, 'prontezza parla sopra baseline triste');
+  assert.ok(speaking.pose.mouth.curve < -0.6,
+    'Parla conserva curvatura triste, niente sorrisetto imposto');
   const both = resolveEmotionalIntent(createEmotionalIntent('parla', 1, 'ascolta', 1, 'felice'));
   assert.equal(both.action, 'parla');
 });
@@ -183,7 +186,9 @@ test('bocca A+B: arco base, D solo aperture forti, passaggio continuo', () => {
     assert.ok(mouthRenderParams(pose.mouth).dAmount > 0, name);
   }
   const parla = makePose(EMOTION_CATALOG.parla.pose);
-  assert.ok(mouthRenderParams(parla.mouth, 0.9).dAmount > 0.9, 'parla apertura forte');
+  assert.equal(parla.mouth.curve, 0, 'azione Parla neutra: curvatura dalla baseline');
+  assert.ok(mouthRenderParams({ curve: 0.7, open: 0.9 }).dAmount > 0.9,
+    'apertura forte positiva diventa D');
   // Frown and O never become a D; O is its own outline amount.
   assert.equal(mouthRenderParams({ curve: -0.8, open: 0.9 }).dAmount, 0);
   const o = mouthRenderParams({ curve: 0, open: 0.9, oShape: 1 });
@@ -418,4 +423,132 @@ test('sopracciglia naturali: curva rastremata che accompagna palpebre ed emozion
   const pressed = browRenderParams({ lift: -9, gap: 0 }, 1, 1, -1, 'viso');
   assert.ok(pressed.yOffset >= -0.145,
     'clamp basso: segue palpebra senza coprire tutto occhio');
+});
+
+
+test('bocca neutra vera: niente sorrisetto a riposo, emozioni modificano curvatura', () => {
+  assert.equal(NEUTRAL_POSE.mouth.curve, 0);
+  const neutral = mouthRenderParams(NEUTRAL_POSE.mouth);
+  assert.equal(neutral.neutralAmount, 1);
+  assert.equal(neutral.smileAmount, 0);
+  assert.equal(neutral.frownAmount, 0);
+  assert.ok(neutral.arcDepth < 0.06, 'neutro quasi linea dritta morbida');
+  const at = (name, intensity = 1) =>
+    resolveEmotionalIntent(createEmotionalIntent(name, intensity)).pose.mouth;
+  assert.equal(at('neutro').curve, 0);
+  assert.ok(at('felice').curve > 0.7, 'felice sorride');
+  assert.ok(at('triste').curve < -0.65, 'triste frown, non sorrisetto');
+  assert.ok(at('tristezza').curve < -0.8);
+  assert.ok(at('rabbia').curve < -0.3);
+  assert.ok(at('preoccupazione').curve < -0.3);
+  assert.ok(at('sorpresa').oShape > 0.9 && at('sorpresa').open > 0.9, 'sorpresa O');
+  assert.ok(at('paura').oShape > 0.9 && at('paura').curve < 0, 'paura O triste');
+  assert.ok(Math.abs(at('concentrazione').curve) < 0.03, 'concentrazione piatta');
+  assert.ok(Math.abs(at('sonnolenza').curve) < 0.03 && at('sonnolenza').oShape > 0.5,
+    'sonnolenza neutra/sbadiglio, non sorriso');
+  assert.ok(Math.abs(at('dubbio').asymmetry) > 0.5, 'dubbio asimmetrico');
+  assert.ok(Math.abs(at('confusione').asymmetry) > 0.7, 'confusione asimmetrica');
+  // Intensity starts exactly neutral and grows toward the emotion.
+  assert.equal(at('triste', 0).curve, 0);
+  assert.ok(at('triste', 0.5).curve < 0 && at('triste', 0.5).curve > at('triste').curve);
+  assert.equal(at('felice', 0).curve, 0);
+  // Transition back to neutral passes continuously through flat.
+  const transition = createTransition(makePose(EMOTION_CATALOG.triste.pose),
+    NEUTRAL_POSE, { now: 0, durationMs: 600, easing: 'smooth' });
+  const mid = sampleTransition(transition, 300).mouth.curve;
+  assert.ok(mid < 0 && mid > -0.82);
+  assert.equal(sampleTransition(transition, 600).mouth.curve, 0);
+  // Legacy summary distinguishes neutral from smile/frown.
+  assert.equal(resolveEmotionalIntent(createEmotionalIntent('neutro', 1)).face.mouth, 'neutral');
+  assert.equal(resolveEmotionalIntent(createEmotionalIntent('triste', 1)).face.mouth, 'frown');
+});
+
+test('sincronizzazione Parla: envelope vario, pause, chiusura, triste resta triste', () => {
+  const sad = resolveEmotionalState({ emotion: 'triste', action: 'parla', intensity: 1 }).pose.mouth;
+  const samples = Array.from({ length: 161 }, (_, i) =>
+    speakingMouthParams(sad, i * 0.05, 1, 1));
+  const opens = samples.map(sample => sample.mouth.open);
+  assert.ok(Math.max(...opens) > 0.55, 'aperture forti durante parlato');
+  assert.ok(Math.min(...opens) < 0.08, 'pause brevi con bocca quasi chiusa');
+  assert.ok(new Set(opens.map(v => v.toFixed(2))).size > 25,
+    'ampiezza varia, non pulsante uniforme');
+  assert.ok(samples.some(sample => sample.pause), 'pausa di frase presente');
+  assert.ok(samples.every(sample => sample.mouth.curve < -0.55),
+    'triste+Parla mai sorrisetto');
+  assert.ok(samples.some(sample => mouthRenderParams(sample.mouth).ovalAmount > 0.5),
+    'triste+Parla apre ovale sotto frown');
+  assert.ok(samples.every(sample => mouthRenderParams(sample.mouth).dAmount === 0),
+    'triste+Parla non diventa D sorridente');
+  assert.ok(samples.every(sample => mouthRenderParams(sample.mouth).tongueAmount === 0));
+  // Start/end blend closes the mouth instead of leaving D/smile fixed.
+  const closedStart = speakingMouthParams(sad, 0.4, 0, 1).mouth;
+  assert.equal(closedStart.open, sad.open);
+  const fading = speakingMouthParams(sad, 0.4, 0.25, 1).mouth.open;
+  const full = speakingMouthParams(sad, 0.4, 1, 1).mouth.open;
+  assert.ok(fading !== full, 'blend inizio/fine modula apertura');
+  // Neutral speech opens oval; positive speech can reach D, then pause closes.
+  const neutralSamples = Array.from({ length: 121 }, (_, i) =>
+    speakingMouthParams(NEUTRAL_POSE.mouth, i * 0.05, 1, 0.8));
+  assert.ok(neutralSamples.some(sample =>
+    mouthRenderParams(sample.mouth).ovalAmount > 0.5));
+  assert.ok(neutralSamples.every(sample => Math.abs(sample.mouth.curve) < 0.03));
+  const happy = makePose(EMOTION_CATALOG.felice.pose).mouth;
+  const happySamples = Array.from({ length: 121 }, (_, i) =>
+    speakingMouthParams(happy, i * 0.05, 1, 1));
+  assert.ok(happySamples.some(sample => mouthRenderParams(sample.mouth).dAmount > 0.35),
+    'felice+Parla può aprire in D');
+  assert.ok(happySamples.some(sample => sample.mouth.open < 0.12),
+    'felice+Parla si chiude nelle pause');
+  // Width/roundness articulate too, not only vertical opening.
+  assert.ok(new Set(samples.map(sample => sample.mouth.width.toFixed(3))).size > 10);
+  assert.ok(new Set(samples.map(sample => sample.mouth.oShape.toFixed(3))).size > 5);
+});
+
+test('bocca Dolce: personalizzazione solo positiva, neutra/triste/parla coerenti', () => {
+  const neutral = dolceMouthRenderParams(NEUTRAL_POSE.mouth);
+  assert.equal(neutral.selectedAmount, 0, 'neutro: niente sorrisetto/cuoricino permanente');
+  assert.equal(neutral.neutralAmount, 1);
+  assert.ok(neutral.arcDepth < 0.06, 'neutro linea morbida quasi dritta');
+  const sadMouth = makePose(EMOTION_CATALOG.triste.pose).mouth;
+  const sad = dolceMouthRenderParams(sadMouth);
+  assert.equal(sad.selectedAmount, 0, 'triste: forma scelta non resta sorrisetto');
+  assert.ok(sad.frownAmount > 0.8, 'triste: frown Dolce');
+  const happy = dolceMouthRenderParams(makePose(EMOTION_CATALOG.felice.pose).mouth);
+  assert.ok(happy.selectedAmount > 0.8, 'felice: Cuoricino/Sorrisetto/Gattino visibile');
+  const speech = Array.from({ length: 81 }, (_, i) =>
+    speakingMouthParams(sadMouth, i * 0.05, 1, 1))
+    .sort((a, b) => b.envelope - a.envelope)[0];
+  const sadSpeaking = dolceMouthRenderParams(speech.mouth, speech);
+  assert.ok(sadSpeaking.ovalAmount > 0.35, 'Dolce triste+Parla apre ovale');
+  assert.equal(sadSpeaking.selectedAmount, 0);
+  assert.ok(sadSpeaking.frownAmount > 0.6, 'frown resta leggibile parlando');
+  const pause = speakingMouthParams(sadMouth, 2.9, 1, 1);
+  assert.ok(pause.pause && pause.mouth.open < 0.08, 'pausa Dolce chiude');
+});
+
+test('naso più in alto rispetto alla bocca (Betty 25 dic) e blink Livello 0 ARKit riferimento', () => {
+  for (const mode of ['viso', 'dolce']) {
+    const nose = noseRenderParams({ scale: 1, point: 1 }, mode);
+    assert.equal(nose.y, NOSE_Y[mode]);
+    assert.ok(nose.mouthGap >= 0.09, mode + ' distanza naso-bocca chiara');
+    assert.ok(nose.y + nose.tipY > MOUTH_Y[mode] + 0.05, mode + ' punta lontana dalla bocca');
+    assert.ok(nose.y + nose.topY < -0.28, mode + ' non tocca gli occhi');
+  }
+  const light = blinkCalibrationParams(0, 0);
+  const heavy = blinkCalibrationParams(1, 0);
+  const wide = blinkCalibrationParams(0.4, 1);
+  assert.ok(light.durationMs < 220, 'blink leggero rapido');
+  assert.ok(heavy.durationMs > 400, 'blink pesante/sonnolenza lento');
+  assert.ok(wide.coverageResist > 0.2, 'eyeWide resiste alla copertura');
+  assert.ok(blinkCalibrationParams(0.5, 0).squint > light.squint, 'eyeSquint a pesantezza media');
+  assert.ok(heavy.closeRate > heavy.openRate, 'chiude più veloce di come riapre');
+  assert.ok(blinkEnvelope(0.25) > 0.7, 'chiusura rapida');
+  assert.equal(blinkEnvelope(0.45), 1, 'breve hold chiuso');
+  assert.ok(blinkEnvelope(0.75) < 0.6 && blinkEnvelope(0.75) > 0, 'riapertura più lenta');
+  const sleepy = dolceLidRenderParams(0, 1, 0);
+  const surprised = dolceLidRenderParams(0, 0.4, 1);
+  assert.ok(sleepy.upperCoverage > 0.55, 'sonnolenza chiusura parziale prolungata');
+  assert.ok(surprised.upperCoverage < dolceLidRenderParams(0, 0.4, 0).upperCoverage,
+    'sorpresa wide riduce coverage');
+  assert.ok(sleepy.squint >= 0 && sleepy.lowerSquash <= 0.16);
 });
