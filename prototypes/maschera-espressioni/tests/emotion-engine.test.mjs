@@ -10,7 +10,7 @@ import {
   blendPoses, createTransition, sampleTransition, blinkEnvelope, clampGaze,
   mouthRenderParams, MOUTH_D_START, MOUTH_D_FULL, mouthInsideMask, mouthExtents, MASK_PLATE_BOUNDS,
   eyelashRenderParams, donutEyeRenderParams, dolceLidRenderParams,
-  noseRenderParams, simpleEyeRenderParams, dampFactor
+  noseRenderParams, simpleEyeRenderParams, dampFactor, browRenderParams
 } from '../src/face-pose.js';
 
 const FASE_B = ['gioia', 'entusiasmo', 'tenerezza', 'affetto', 'tristezza',
@@ -363,4 +363,59 @@ test('occhi Semplice RoboEyes: tagli palpebra, emozioni, blink, clamp', () => {
   // Intensity/blend keep working on the new channel.
   const half = applyIntensity(makePose(EMOTION_CATALOG.rabbia.pose), 0.5);
   assert.ok(half.simpleEyeL.topTilt > 0 && half.simpleEyeL.topTilt < 0.88);
+});
+
+test('sopracciglia naturali: curva rastremata che accompagna palpebre ed emozioni', () => {
+  const bp = name => browRenderParams(
+    makePose(EMOTION_CATALOG[name].pose).browL, 0, 0, 0, 'viso');
+  const neutro = bp('neutro');
+  assert.ok(neutro.archY > 0 && neutro.halfThick <= 0.017
+    && neutro.halfLength <= 0.125 && neutro.taper < 0.5,
+    'neutro: arco morbido sottile rastremato, mai secondo occhio');
+  // Betty 22:07: brows touch the eyelids, not raised to the head.
+  assert.ok(neutro.headOffset < 0 && neutro.yOffset > -0.05 && neutro.yOffset < -0.02,
+    'Con viso: arco a contatto con anello occhio/palpebra');
+  const neutroDolce = browRenderParams({}, 0, 0, 0, 'dolce');
+  assert.ok(neutroDolce.headOffset < 0 && neutroDolce.yOffset > -0.05
+    && neutroDolce.yOffset < -0.02,
+    'Dolce: arco a contatto con palpebra clip plane');
+  const rabbia = bp('rabbia');
+  assert.ok(rabbia.innerY < neutro.innerY - 0.02 && rabbia.yOffset < neutro.yOffset,
+    'rabbia: interno scende verso il naso, sopracciglio premuto');
+  const triste = bp('tristezza');
+  assert.ok(triste.innerY > neutro.innerY + 0.02,
+    'tristezza: interno sale, diagonale opposta');
+  const sorpresa = bp('sorpresa');
+  assert.ok(sorpresa.yOffset > neutro.yOffset + 0.03 && sorpresa.archY > neutro.archY,
+    'sorpresa: arco intero sollevato e più curvo');
+  const curiosita = makePose(EMOTION_CATALOG.curiosita.pose);
+  const curL = browRenderParams(curiosita.browL, 0, 0, 0, 'viso');
+  const curR = browRenderParams(curiosita.browR, 0, 0, 0, 'viso');
+  assert.ok(Math.abs(curL.yOffset - curR.yOffset) > 0.01,
+    'curiosità: asimmetria naturale tra le due sopracciglia');
+  // Accompany the lid: closure/heaviness lower, upward gaze lifts.
+  const open = browRenderParams({}, 0, 0, 0, 'dolce');
+  const blink = browRenderParams({}, 1, 0, 0, 'dolce');
+  const sleepy = browRenderParams({}, 0, 1, 0, 'dolce');
+  const gazeUp = browRenderParams({}, 0, 0, 1, 'dolce');
+  assert.ok(blink.yOffset < open.yOffset && blink.archY < open.archY,
+    'blink: sopracciglio scende e si appiattisce con la palpebra');
+  assert.ok(open.yOffset - blink.yOffset >= 0.06,
+    'blink: scende con la palpebra restando aderente');
+  assert.ok(open.yOffset - sleepy.yOffset >= 0.03,
+    'sonnolenza: accompagna la palpebra pesante');
+  assert.ok(gazeUp.yOffset > open.yOffset, 'sguardo in alto: sopracciglio sale');
+  // Wink asymmetry: closed side follows, open side stays.
+  const winkClosed = browRenderParams({}, 1, 0, 0, 'viso');
+  const winkOpen = browRenderParams({}, 0, 0, 0, 'viso');
+  assert.ok(winkClosed.follow < winkOpen.follow, 'wink: solo lato chiuso accompagna');
+  const extreme = browRenderParams(
+    { lift: 9, innerTilt: 9, outerTilt: -9, curve: 9, length: 9, thickness: 9, gap: 9 },
+    9, 9, 9, 'viso');
+  assert.ok(extreme.halfThick <= 0.017 && extreme.halfLength <= 0.125
+    && extreme.yOffset <= 0.075 && extreme.innerY <= 0.05,
+    'clamp estremi: mai spessa/lunga come un occhio');
+  const pressed = browRenderParams({ lift: -9, gap: 0 }, 1, 1, -1, 'viso');
+  assert.ok(pressed.yOffset >= -0.145,
+    'clamp basso: segue palpebra senza coprire tutto occhio');
 });
